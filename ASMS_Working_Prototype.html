@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASMS Working Prototype</title>
+<style>
+:root{--green:#166534;--green2:#22c55e;--bg:#f3f7f4;--card:#fff;--ink:#0f172a;--muted:#64748b;--amber:#f59e0b;--red:#dc2626;--blue:#2563eb}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(90deg,#14532d,#166534);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:9}
+.logo{width:34px;height:34px;border-radius:9px;background:#fff;color:#166534;display:grid;place-items:center;font-weight:800}
+header h1{font-size:16px;margin:0}.tag{font-size:11px;opacity:.85}
+header .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+button{border:0;border-radius:9px;padding:9px 13px;font-weight:600;cursor:pointer;font-size:13px}
+.primary{background:var(--green);color:#fff}.ghost{background:#eef2f7;color:#334155}.danger{background:#fee2e2;color:#b91c1c}.success{background:#dcfce7;color:#166534}.blue{background:#dbeafe;color:#1d4ed8}
+input,select,textarea{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:9px;font-size:14px;font-family:inherit}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+.screen{display:none;max-width:1120px;margin:18px auto;padding:0 14px}.screen.active{display:block}
+.card{background:var(--card);border:1px solid #e2e8f0;border-radius:14px;padding:16px;box-shadow:0 5px 16px rgba(15,23,42,.06);margin-bottom:14px}
+.grid{display:grid;gap:12px}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1.35fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:850px){.g3,.g2,.g4{grid-template-columns:1fr}}
+h2,h3{margin:0 0 8px}.note{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid #eef2f7;vertical-align:top}
+th{color:var(--muted);font-size:11px;text-transform:uppercase}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.pending{background:#fef3c7;color:#92400e}.approved{background:#dcfce7;color:#166534}.released{background:#dbeafe;color:#1d4ed8}.rejected{background:#fee2e2;color:#b91c1c}.low{background:#fee2e2;color:#b91c1c}.ok{background:#dcfce7;color:#166534}
+.stat{border-left:5px solid var(--green2)}.stat h3{font-size:24px;margin:0}.stat p{margin:3px 0 0;color:var(--muted);font-size:12px}
+nav.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}nav.tabs button{background:#fff;border:1px solid #e2e8f0}nav.tabs button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.tab{display:none}.tab.active{display:block}
+.alert{border-radius:10px;padding:9px 11px;font-size:13px;margin-bottom:9px}.warn{background:#fef3c7;color:#92400e}.err{background:#fee2e2;color:#b91c1c}.good{background:#dcfce7;color:#166534}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:140px}.row .fixed{flex:0 0 auto}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;place-items:center;padding:16px;z-index:20}.modal.open{display:grid}
+.modal .box{background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:88vh;overflow:auto;padding:18px}
+.check{display:flex;gap:8px;align-items:center;padding:7px 0;font-size:13px}
+.hero{background:linear-gradient(135deg,#14532d,#22c55e);color:#fff;border-radius:14px;padding:18px;margin-bottom:14px}
+.hero h2{margin:0 0 4px}.pill{background:rgba(255,255,255,.22);padding:3px 9px;border-radius:999px;font-size:11px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:99px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:30}.toast.show{opacity:1}
+.bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green2)}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🌾</div>
+  <div><h1>Agriculture Subsidy Management System</h1><div class="tag">Working front-end prototype • Data saved in this browser only</div></div>
+  <div class="right" id="sessionBox"></div>
+</header>
+
+<!-- AUTH -->
+<section id="auth" class="screen active">
+  <div class="grid g2" style="max-width:900px;margin:0 auto">
+    <div class="card">
+      <h2>Sign in</h2>
+      <label>Role</label><select id="loginRole"><option value="farmer">Farmer</option><option value="officer">Agriculture Officer</option></select>
+      <label>Username</label><input id="loginUser" placeholder="e.g., juan or officer1">
+      <label>Password</label><input id="loginPass" type="password">
+      <div class="row" style="margin-top:14px"><button class="primary fixed" onclick="login()">Log in</button><button class="ghost fixed" onclick="show('register')">Create farmer account</button></div>
+      <div id="loginMsg"></div>
+      <hr><p class="note"><b>Demo officer:</b> officer1 / officer123<br><b>Demo farmer:</b> juan / farmer123</p>
+    </div>
+    <div class="card">
+      <h2>Farmer registration</h2>
+      <div id="regFields">
+      <label>Full name</label><input id="regName">
+      <label>Username</label><input id="regUser">
+      <label>Contact number</label><input id="regContact">
+      <label>Password</label><input id="regPass" type="password">
+      <label>Barangay</label><select id="regBarangay"><option>Bonuan Binloc</option><option>Bonuan Gueset</option><option>Poblacion</option><option>Talogtog</option></select>
+      <label>Farm size (hectares)</label><input id="regFarm" type="number" step="0.1" min="0">
+      <label>Crops</label><input id="regCrops" placeholder="Rice, Corn">
+      </div>
+      <button class="primary" style="margin-top:14px" onclick="register()">Register</button>
+      <div id="regMsg"></div>
+    </div>
+  </div>
+</section>
+
+<!-- FARMER -->
+<section id="farmer" class="screen">
+  <div class="hero"><span class="pill">Farmer</span><h2 id="farmerWelcome"></h2><p id="farmerInfo" style="margin:0;font-size:13px"></p></div>
+  <nav class="tabs">
+    <button class="on" onclick="ftab(this,'f-home')">Dashboard</button>
+    <button onclick="ftab(this,'f-programs')">Programs</button>
+    <button onclick="ftab(this,'f-apps')">My Applications</button>
+    <button onclick="ftab(this,'f-profile')">My Profile</button>
+  </nav>
+  <div id="f-home" class="tab active"></div>
+  <div id="f-programs" class="tab"></div>
+  <div id="f-apps" class="tab"></div>
+  <div id="f-profile" class="tab"></div>
+</section>
+
+<!-- OFFICER -->
+<section id="officer" class="screen">
+  <div class="hero"><span class="pill">Agriculture Officer</span><h2>Municipal Agriculture Office</h2><p style="margin:0;font-size:13px">Manage farmers, subsidy programs, applications, releases, inventory, and reports.</p></div>
+  <nav class="tabs">
+    <button class="on" onclick="otab(this,'o-home')">Dashboard</button>
+    <button onclick="otab(this,'o-farmers')">Farmer Directory</button>
+    <button onclick="otab(this,'o-programs')">Subsidy Catalog</button>
+    <button onclick="otab(this,'o-apps')">Applications</button>
+    <button onclick="otab(this,'o-stock')">Stock Inventory</button>
+    <button onclick="otab(this,'o-reports')">Reports</button>
+  </nav>
+  <div id="o-home" class="tab active"></div>
+  <div id="o-farmers" class="tab"></div>
+  <div id="o-programs" class="tab"></div>
+  <div id="o-apps" class="tab"></div>
+  <div id="o-stock" class="tab"></div>
+  <div id="o-reports" class="tab"></div>
+</section>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY='asms_prototype_v2';
+let DB=JSON.parse(localStorage.getItem(KEY)||'null');
+let session=JSON.parse(localStorage.getItem(KEY+'_session')||'null');
+
+function save(){localStorage.setItem(KEY,JSON.stringify(DB));}
+function saveSession(){session?localStorage.setItem(KEY+'_session',JSON.stringify(session)):localStorage.removeItem(KEY+'_session');}
+function seed(){
+  DB={users:[
+    {id:'u1',role:'officer',username:'officer1',password:'officer123',name:'Agriculture Officer'},
+    {id:'u2',role:'farmer',username:'juan',password:'farmer123',name:'Juan Dela Cruz',contact:'09171234567',barangay:'Bonuan Binloc',farmSize:1.5,crops:['Rice','Corn']}
+  ],programs:[
+    {id:'p1',name:'Rice Seed Assistance',item:'Hybrid rice seeds',unit:'bag',qtyPerFarmer:1,slots:50,deadline:'2026-11-30',barangays:['Bonuan Binloc','Bonuan Gueset','Poblacion','Talogtog'],crops:['Rice'],minFarm:0,maxFarm:99,status:'Active'},
+    {id:'p2',name:'Fertilizer Support Program',item:'Complete fertilizer',unit:'bag',qtyPerFarmer:1,slots:50,deadline:'2026-11-20',barangays:['Bonuan Binloc','Poblacion'],crops:['Rice','Corn'],minFarm:0,maxFarm:99,status:'Active'},
+    {id:'p3',name:'Corn Seed Assistance',item:'Corn seeds',unit:'kg',qtyPerFarmer:2,slots:80,deadline:'2026-11-25',barangays:['Bonuan Binloc','Bonuan Gueset','Talogtog'],crops:['Corn'],minFarm:0,maxFarm:99,status:'Active'}
+  ],stock:[
+    {id:'s1',item:'Hybrid rice seeds',unit:'bag',qty:12,threshold:20},
+    {id:'s2',item:'Complete fertilizer',unit:'bag',qty:8,threshold:15},
+    {id:'s3',item:'Corn seeds',unit:'kg',qty:64,threshold:20}
+  ],applications:[
+    {id:'a1',code:'ASMS-2026-00418',farmerId:'u2',programId:'p1',date:'2026-10-28',status:'Released',reason:'',releaseDate:'2026-11-01'}
+  ],movements:[
+    {id:'m1',date:'2026-11-01',item:'Hybrid rice seeds',unit:'bag',type:'Release',qty:-1,ref:'ASMS-2026-00418'}
+  ],next:{user:3,program:4,app:2,movement:2,stock:4}};
+  save();
+}
+if(!DB) seed();
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');window.scrollTo(0,0)}
+function modal(html){$('modalBox').innerHTML=html;$('modal').classList.add('open')}
+function closeModal(){$('modal').classList.remove('open')}
+function ftab(b,id){b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');['f-home','f-programs','f-apps','f-profile'].forEach(x=>$(x).classList.remove('active'));$(id).classList.add('active');renderFarmer()}
+function otab(b,id){b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');['o-home','o-farmers','o-programs','o-apps','o-stock','o-reports'].forEach(x=>$(x).classList.remove('active'));$(id).classList.add('active');renderOfficer()}
+const user=id=>DB.users.find(u=>u.id===id);
+const program=id=>DB.programs.find(p=>p.id===id);
+const stockFor=name=>DB.stock.find(s=>s.item.toLowerCase()===name.toLowerCase());
+const badge=s=>`<span class="badge ${s.toLowerCase()}">${s}</span>`;
+
+function renderSession(){
+  $('sessionBox').innerHTML=session?`<span style="font-size:12px">${esc(user(session.userId).name)} • ${session.role==='farmer'?'Farmer':'Officer'}</span><button class="ghost" onclick="logout()">Log out</button><button class="ghost" onclick="resetDemo()">Reset data</button>`:'';
+}
+function login(){
+  const u=$('loginUser').value.trim(),p=$('loginPass').value,role=$('loginRole').value;
+  const found=DB.users.find(x=>x.username.toLowerCase()===u.toLowerCase()&&x.password===p&&x.role===role);
+  if(!found){$('loginMsg').innerHTML='<div class="alert err">Invalid username, password, or role.</div>';return}
+  session={userId:found.id,role:found.role};saveSession();renderSession();
+  if(found.role==='farmer'){show('farmer');renderFarmer()}else{show('officer');renderOfficer()}
+  toast('Logged in successfully');
+}
+function logout(){session=null;saveSession();renderSession();show('auth')}
+function resetDemo(){if(confirm('Reset all prototype data to the sample dataset?')){localStorage.removeItem(KEY);localStorage.removeItem(KEY+'_session');location.reload()}}
+function register(){
+  const name=$('regName').value.trim(),u=$('regUser').value.trim(),contact=$('regContact').value.trim(),p=$('regPass').value,b=$('regBarangay').value,f=parseFloat($('regFarm').value||0),c=$('regCrops').value.split(',').map(x=>x.trim()).filter(Boolean);
+  if(!name||!u||!p||!contact||!c.length){$('regMsg').innerHTML='<div class="alert err">Please complete all required fields.</div>';return}
+  if(DB.users.some(x=>x.username.toLowerCase()===u.toLowerCase())){$('regMsg').innerHTML='<div class="alert err">Username already exists.</div>';return}
+  DB.users.push({id:'u'+DB.next.user++,role:'farmer',username:u,password:p,name,contact,barangay:b,farmSize:f,crops:c});DB.next.user++;save();
+  $('regMsg').innerHTML='<div class="alert good">Farmer account created. You may now sign in.</div>';
+  ['regName','regUser','regContact','regPass','regFarm','regCrops'].forEach(i=>$(i).value='');
+}
+
+/* FARMER */
+function renderFarmer(){
+  if(!session||session.role!=='farmer')return;
+  const me=user(session.userId);
+  $('farmerWelcome').textContent='Welcome, '+me.name;
+  $('farmerInfo').textContent=`${me.barangay} • ${me.crops.join(', ')} • ${me.farmSize} ha`;
+  const apps=DB.applications.filter(a=>a.farmerId===me.id);
+  const open=DB.programs.filter(p=>p.status==='Active'&&new Date(p.deadline)>=new Date());
+  $('f-home').innerHTML=`
+  <div class="grid g3">
+    <div class="card stat"><h3>${open.length}</h3><p>Open programs</p></div>
+    <div class="card stat"><h3>${apps.filter(a=>a.status==='Pending').length}</h3><p>Pending applications</p></div>
+    <div class="card stat"><h3>${apps.filter(a=>a.status==='Released').length}</h3><p>Released subsidies</p></div>
+  </div>
+  <div class="card"><h3>Recent applications</h3>${apps.length?apps.slice().reverse().map(a=>{const p=program(a.programId);return `<div class="row" style="margin-bottom:8px"><div><b>${esc(p.name)}</b><br><span class="note">${a.status==='Approved'?'Reference code: <b>'+esc(a.code)+'</b>':a.status==='Rejected'?'Reason: '+esc(a.reason):'Applied '+a.date}</span></div><div class="fixed">${badge(a.status)}</div></div>`}).join(''):'<p class="note">No applications yet.</p>'}</div>
+  <div class="card"><h3>Recommended open programs</h3>${open.slice(0,3).map(p=>`<div class="row" style="margin-bottom:8px"><div><b>${esc(p.name)}</b><br><span class="note">${esc(p.item)} • ${p.qtyPerFarmer} ${esc(p.unit)} per farmer • Deadline ${p.deadline}</span></div><button class="primary fixed" onclick="applyProgram('${p.id}')">Apply</button></div>`).join('')||'<p class="note">No open programs.</p>'}</div>`;
+
+  $('f-programs').innerHTML=`<div class="card"><h3>Active subsidy programs</h3><table><tr><th>Program</th><th>Assistance</th><th>Slots used</th><th>Deadline</th><th>Action</th></tr>${DB.programs.filter(p=>p.status==='Active').map(p=>{const used=DB.applications.filter(a=>a.programId===p.id&&a.status!=='Rejected').length;const mine=DB.applications.some(a=>a.programId===p.id&&a.farmerId===me.id&&a.status!=='Rejected');return `<tr><td><b>${esc(p.name)}</b><br><span class="note">${esc(p.barangays.join(', '))}</span></td><td>${esc(p.item)} • ${p.qtyPerFarmer} ${esc(p.unit)}</td><td>${used}/${p.slots}</td><td>${p.deadline}</td><td>${mine?'<span class="badge approved">Applied</span>':used>=p.slots?'<button class="ghost" disabled>Full</button>':`<button class="primary" onclick="applyProgram('${p.id}')">Apply</button>`}</td></tr>`}).join('')}</table></div>`;
+
+  $('f-apps').innerHTML=`<div class="card"><h3>My applications</h3><table><tr><th>Reference</th><th>Program</th><th>Date</th><th>Status</th><th>Details</th></tr>${apps.slice().reverse().map(a=>{const p=program(a.programId);return `<tr><td>${a.status==='Pending'?'—':esc(a.code)}</td><td>${esc(p.name)}</td><td>${a.date}</td><td>${badge(a.status)}</td><td><button class="ghost" onclick="viewApplication('${a.id}')">View</button></td></tr>`}).join('')||'<tr><td colspan="5" class="note">No applications yet.</td></tr>'}</table></div>`;
+
+  $('f-profile').innerHTML=`<div class="card"><h3>My farmer profile</h3>
+  <label>Full name</label><input id="pfName" value="${esc(me.name)}">
+  <label>Contact number</label><input id="pfContact" value="${esc(me.contact||'')}">
+  <label>Barangay</label><select id="pfBarangay">${['Bonuan Binloc','Bonuan Gueset','Poblacion','Talogtog'].map(b=>`<option ${b===me.barangay?'selected':''}>${b}</option>`).join('')}</select>
+  <label>Farm size (ha)</label><input id="pfFarm" type="number" step="0.1" value="${me.farmSize||0}">
+  <label>Crops (comma-separated)</label><input id="pfCrops" value="${esc((me.crops||[]).join(', '))}">
+  <button class="primary" style="margin-top:12px" onclick="saveProfile()">Save profile</button><div id="pfMsg"></div></div>`;
+}
+function applyProgram(pid){
+  const me=user(session.userId),p=program(pid);
+  if(DB.applications.some(a=>a.programId===pid&&a.farmerId===me.id&&a.status!=='Rejected'))return toast('You already have an application for this program.');
+  const used=DB.applications.filter(a=>a.programId===pid&&a.status!=='Rejected').length;
+  if(used>=p.slots)return toast('This program has no remaining slots.');
+  modal(`<h2>Apply: ${esc(p.name)}</h2><p class="note">Your saved profile will be used for eligibility checking.</p>
+  <div class="check">👤 ${esc(me.name)}</div><div class="check">📍 ${esc(me.barangay)}</div><div class="check">🌱 ${esc(me.crops.join(', '))}</div><div class="check">📏 ${me.farmSize} ha</div>
+  <div class="row" style="margin-top:14px"><button class="primary fixed" onclick="submitApplication('${pid}')">Confirm application</button><button class="ghost fixed" onclick="closeModal()">Cancel</button></div>`);
+}
+function submitApplication(pid){
+  const me=user(session.userId),p=program(pid);
+  const id='a'+DB.next.app++;
+  DB.applications.push({id,code:'ASMS-2026-'+String(1000+DB.next.app).padStart(5,'0'),farmerId:me.id,programId:pid,date:new Date().toISOString().slice(0,10),status:'Pending',reason:'',releaseDate:''});
+  save();closeModal();renderFarmer();toast('Application submitted');
+}
+function saveProfile(){
+  const me=user(session.userId);
+  me.name=$('pfName').value.trim();me.contact=$('pfContact').value.trim();me.barangay=$('pfBarangay').value;me.farmSize=parseFloat($('pfFarm').value||0);me.crops=$('pfCrops').value.split(',').map(x=>x.trim()).filter(Boolean);
+  save();renderFarmer();$('pfMsg').innerHTML='<div class="alert good">Profile updated.</div>';toast('Profile saved');
+}
+function viewApplication(id){
+  const a=DB.applications.find(x=>x.id===id),p=program(a.programId),me=user(a.farmerId);
+  modal(`<h2>Application details</h2><p><b>${esc(p.name)}</b> ${badge(a.status)}</p>
+  <table><tr><th>Reference code</th><td>${esc(a.code)}</td></tr><tr><th>Farmer</th><td>${esc(me.name)}</td></tr><tr><th>Assistance</th><td>${esc(p.item)} • ${p.qtyPerFarmer} ${esc(p.unit)}</td></tr><tr><th>Date applied</th><td>${a.date}</td></tr>${a.releaseDate?`<tr><th>Release date</th><td>${a.releaseDate}</td></tr>`:''}${a.reason?`<tr><th>Officer remarks</th><td>${esc(a.reason)}</td></tr>`:''}</table>
+  <button class="ghost" style="margin-top:14px" onclick="closeModal()">Close</button>`);
+}
+
+/* OFFICER */
+function renderOfficer(){
+  if(!session||session.role!=='officer')return;
+  const farmers=DB.users.filter(u=>u.role==='farmer'),apps=DB.applications;
+  const low=DB.stock.filter(s=>s.qty<=s.threshold);
+  $('o-home').innerHTML=`<div class="grid g4">
+  <div class="card stat"><h3>${farmers.length}</h3><p>Registered farmers</p></div>
+  <div class="card stat"><h3>${apps.filter(a=>a.status==='Pending').length}</h3><p>Pending applications</p></div>
+  <div class="card stat"><h3>${apps.filter(a=>a.status==='Approved').length}</h3><p>Approved / for release</p></div>
+  <div class="card stat"><h3>${low.length}</h3><p>Low-stock alerts</p></div></div>
+  <div class="grid g2"><div class="card"><h3>Pending applications</h3><table><tr><th>Farmer</th><th>Program</th><th>Eligibility</th><th></th></tr>${apps.filter(a=>a.status==='Pending').map(a=>{const e=eligibility(a);return `<tr><td>${esc(user(a.farmerId).name)}</td><td>${esc(program(a.programId).name)}</td><td>${e.pass?'<span class="badge approved">Passed</span>':'<span class="badge rejected">Needs review</span>'}</td><td><button class="primary" onclick="reviewApp('${a.id}')">Review</button></td></tr>`}).join('')||'<tr><td colspan="4" class="note">No pending applications.</td></tr>'}</table></div>
+  <div class="card"><h3>Stock alerts</h3>${low.map(s=>`<div class="alert warn"><b>${esc(s.item)}:</b> ${s.qty} ${esc(s.unit)} left • threshold ${s.threshold}</div>`).join('')||'<div class="alert good">All stock levels are above their thresholds.</div>'}</div></div>`;
+
+  $('o-farmers').innerHTML=`<div class="card"><h3>Farmer Directory</h3><input id="farmerSearch" placeholder="Search name, barangay, or crop…" oninput="renderFarmerTable()"><div id="farmerTable" style="margin-top:10px"></div></div>`;renderFarmerTable();
+
+  $('o-programs').innerHTML=`<div class="card"><h3>Subsidy Catalog</h3><button class="primary" onclick="programForm()">+ Create subsidy program</button><div style="margin-top:10px"><table><tr><th>Program</th><th>Assistance</th><th>Slots used</th><th>Deadline</th><th>Status</th><th></th></tr>${DB.programs.map(p=>{const used=DB.applications.filter(a=>a.programId===p.id&&a.status!=='Rejected').length;return `<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.item)} • ${p.qtyPerFarmer} ${esc(p.unit)}</td><td>${used}/${p.slots}</td><td>${p.deadline}</td><td>${badge(p.status)}</td><td><button class="ghost" onclick="programForm('${p.id}')">Edit</button> <button class="danger" onclick="toggleProgram('${p.id}')">${p.status==='Active'?'Archive':'Activate'}</button></td></tr>`}).join('')}</table></div></div>`;
+
+  $('o-apps').innerHTML=`<div class="card"><h3>Application Portal</h3><table><tr><th>Reference</th><th>Farmer</th><th>Program</th><th>Status</th><th>Actions</th></tr>${DB.applications.slice().reverse().map(a=>{const p=program(a.programId);return `<tr><td>${esc(a.code)}</td><td>${esc(user(a.farmerId).name)}</td><td>${esc(p.name)}</td><td>${badge(a.status)}</td><td>${a.status==='Pending'?`<button class="primary" onclick="reviewApp('${a.id}')">Review</button>`:a.status==='Approved'?`<button class="blue" onclick="releaseApp('${a.id}')">Mark released</button>`:'—'}</td></tr>`}).join('')||'<tr><td colspan="5" class="note">No applications.</td></tr>'}</table></div>`;
+
+  $('o-stock').innerHTML=`<div class="grid g2"><div class="card"><h3>Stock Inventory</h3><button class="primary" onclick="stockForm()">+ Record stock receipt / adjustment</button><table style="margin-top:10px"><tr><th>Item</th><th>On hand</th><th>Threshold</th><th>Status</th><th></th></tr>${DB.stock.map(s=>`<tr><td>${esc(s.item)} (${esc(s.unit)})</td><td>${s.qty}</td><td>${s.threshold}</td><td>${s.qty<=s.threshold?'<span class="badge low">Low</span>':'<span class="badge ok">OK</span>'}</td><td><button class="ghost" onclick="stockForm('${s.id}')">Edit</button></td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Stock movement history</h3><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Reference</th></tr>${DB.movements.slice().reverse().map(m=>`<tr><td>${m.date}</td><td>${esc(m.item)}</td><td>${esc(m.type)}</td><td>${m.qty>0?'+':''}${m.qty} ${esc(m.unit)}</td><td>${esc(m.ref||'—')}</td></tr>`).join('')||'<tr><td colspan="5" class="note">No movements.</td></tr>'}</table></div></div>`;
+
+  $('o-reports').innerHTML=`<div class="card"><h3>Distribution Summary Report</h3><div class="row"><select id="repBarangay"><option value="">All barangays</option>${['Bonuan Binloc','Bonuan Gueset','Poblacion','Talogtog'].map(b=>`<option>${b}</option>`).join('')}</select><select id="repProgram"><option value="">All programs</option>${DB.programs.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><button class="primary fixed" onclick="renderReport()">Generate</button><button class="ghost fixed" onclick="window.print()">Print / Save PDF</button></div><div id="reportOut" style="margin-top:12px"></div></div>`;renderReport();
+}
+function renderFarmerTable(){
+  const q=($('farmerSearch').value||'').toLowerCase();
+  const rows=DB.users.filter(u=>u.role==='farmer'&&(!q||[u.name,u.barangay,(u.crops||[]).join(' ')].join(' ').toLowerCase().includes(q)));
+  $('farmerTable').innerHTML=`<table><tr><th>Name</th><th>Contact</th><th>Barangay</th><th>Farm size</th><th>Crops</th><th></th></tr>${rows.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.contact||'—')}</td><td>${esc(u.barangay)}</td><td>${u.farmSize||0} ha</td><td>${esc((u.crops||[]).join(', '))}</td><td><button class="ghost" onclick="editFarmer('${u.id}')">Edit</button></td></tr>`).join('')||'<tr><td colspan="6" class="note">No farmers found.</td></tr>'}</table>`;
+}
+function editFarmer(id){
+  const u=user(id);
+  modal(`<h2>Edit farmer record</h2><label>Name</label><input id="efName" value="${esc(u.name)}"><label>Contact</label><input id="efContact" value="${esc(u.contact||'')}"><label>Barangay</label><select id="efBarangay">${['Bonuan Binloc','Bonuan Gueset','Poblacion','Talogtog'].map(b=>`<option ${b===u.barangay?'selected':''}>${b}</option>`).join('')}</select><label>Farm size</label><input id="efFarm" type="number" step="0.1" value="${u.farmSize||0}"><label>Crops</label><input id="efCrops" value="${esc((u.crops||[]).join(', '))}"><div class="row" style="margin-top:12px"><button class="primary fixed" onclick="saveFarmer('${id}')">Save</button><button class="ghost fixed" onclick="closeModal()">Cancel</button></div>`);
+}
+function saveFarmer(id){const u=user(id);u.name=$('efName').value.trim();u.contact=$('efContact').value.trim();u.barangay=$('efBarangay').value;u.farmSize=parseFloat($('efFarm').value||0);u.crops=$('efCrops').value.split(',').map(x=>x.trim()).filter(Boolean);save();closeModal();renderOfficer();toast('Farmer record updated')}
+function eligibility(a){
+  const p=program(a.programId),f=user(a.farmerId);
+  const barangayOK=p.barangays.includes(f.barangay),cropOK=(f.crops||[]).some(c=>p.crops.includes(c)),farmOK=f.farmSize>=p.minFarm&&f.farmSize<=p.maxFarm,duplicate=DB.applications.some(x=>x.id!==a.id&&x.farmerId===a.farmerId&&x.programId===a.programId&&['Approved','Released'].includes(x.status));
+  return {barangayOK,cropOK,farmOK,duplicate,pass:barangayOK&&cropOK&&farmOK&&!duplicate};
+}
+function reviewApp(id){
+  const a=DB.applications.find(x=>x.id===id),p=program(a.programId),f=user(a.farmerId),e=eligibility(a);
+  modal(`<h2>Review application</h2><p><b>${esc(f.name)}</b> — ${esc(p.name)}</p>
+  <div class="check">${e.barangayOK?'✅':'❌'} Barangay: ${esc(f.barangay)} ${e.barangayOK?'is':'is not'} included in program coverage</div>
+  <div class="check">${e.cropOK?'✅':'❌'} Crops: ${esc((f.crops||[]).join(', '))}</div>
+  <div class="check">${e.farmOK?'✅':'❌'} Farm size: ${f.farmSize} ha (required ${p.minFarm}–${p.maxFarm} ha)</div>
+  <div class="check">${e.duplicate?'❌':'✅'} Duplicate prior approval/release: ${e.duplicate?'Found':'None'}</div>
+  <label>Decision remarks / rejection reason</label><textarea id="decReason" rows="2"></textarea>
+  <div class="row" style="margin-top:12px"><button class="success fixed" onclick="decide('${id}','Approved')">Approve</button><button class="danger fixed" onclick="decide('${id}','Rejected')">Reject</button><button class="ghost fixed" onclick="closeModal()">Cancel</button></div>`);
+}
+function decide(id,status){
+  const a=DB.applications.find(x=>x.id===id);a.status=status;a.reason=$('decReason').value.trim();
+  if(status==='Approved')a.code='ASMS-2026-'+String(1000+DB.next.app++).padStart(5,'0');
+  save();closeModal();renderOfficer();toast('Application '+status.toLowerCase());
+}
+function releaseApp(id){
+  const a=DB.applications.find(x=>x.id===id),p=program(a.programId),f=user(a.farmerId),st=stockFor(p.item);
+  if(!st)return toast('No inventory record exists for '+p.item);
+  if(st.qty<p.qtyPerFarmer)return toast('Insufficient stock for release.');
+  modal(`<h2>Confirm release</h2><p>Farmer: <b>${esc(f.name)}</b><br>Program: <b>${esc(p.name)}</b><br>Item: <b>${esc(p.item)}</b><br>Quantity to deduct: <b>${p.qtyPerFarmer} ${esc(p.unit)}</b></p><p class="note">Confirm only after checking the farmer’s valid ID and reference code in person.</p><div class="row"><button class="primary fixed" onclick="confirmRelease('${id}')">Confirm release</button><button class="ghost fixed" onclick="closeModal()">Cancel</button></div>`);
+}
+function confirmRelease(id){
+  const a=DB.applications.find(x=>x.id===id),p=program(a.programId),st=stockFor(p.item);
+  st.qty-=p.qtyPerFarmer;a.status='Released';a.releaseDate=new Date().toISOString().slice(0,10);
+  DB.movements.push({id:'m'+DB.next.movement++,date:a.releaseDate,item:st.item,unit:st.unit,type:'Release',qty:-p.qtyPerFarmer,ref:a.code});
+  save();closeModal();renderOfficer();toast('Release recorded; inventory updated');
+}
+function programForm(id){
+  const p=id?program(id):{name:'',item:'',unit:'bag',qtyPerFarmer:1,slots:20,deadline:'',barangays:[],crops:[],minFarm:0,maxFarm:99,status:'Active'};
+  modal(`<h2>${id?'Edit':'Create'} subsidy program</h2>
+  <label>Program name</label><input id="pgName" value="${esc(p.name)}">
+  <label>Subsidy item</label><input id="pgItem" value="${esc(p.item)}">
+  <div class="row"><div><label>Unit</label><input id="pgUnit" value="${esc(p.unit)}"></div><div><label>Quantity per farmer</label><input id="pgQty" type="number" min="1" value="${p.qtyPerFarmer}"></div><div><label>Slots</label><input id="pgSlots" type="number" min="1" value="${p.slots}"></div></div>
+  <label>Deadline</label><input id="pgDeadline" type="date" value="${p.deadline}">
+  <label>Covered barangays (comma-separated)</label><input id="pgBarangays" value="${esc(p.barangays.join(', '))}">
+  <label>Qualified crops (comma-separated)</label><input id="pgCrops" value="${esc(p.crops.join(', '))}">
+  <div class="row"><div><label>Minimum farm size</label><input id="pgMin" type="number" step="0.1" value="${p.minFarm}"></div><div><label>Maximum farm size</label><input id="pgMax" type="number" step="0.1" value="${p.maxFarm}"></div></div>
+  <div class="row" style="margin-top:12px"><button class="primary fixed" onclick="saveProgram('${id||''}')">Save program</button><button class="ghost fixed" onclick="closeModal()">Cancel</button></div>`);
+}
+function saveProgram(id){
+  const data={name:$('pgName').value.trim(),item:$('pgItem').value.trim(),unit:$('pgUnit').value.trim(),qtyPerFarmer:+$('pgQty').value,slots:+$('pgSlots').value,deadline:$('pgDeadline').value,barangays:$('pgBarangays').value.split(',').map(x=>x.trim()).filter(Boolean),crops:$('pgCrops').value.split(',').map(x=>x.trim()).filter(Boolean),minFarm:+$('pgMin').value,maxFarm:+$('pgMax').value};
+  if(!data.name||!data.item||!data.deadline||!data.barangays.length||!data.crops.length)return toast('Complete all program fields.');
+  if(id){Object.assign(program(id),data)}else{DB.programs.push({id:'p'+DB.next.program++,status:'Active',...data});if(!stockFor(data.item))DB.stock.push({id:'s'+DB.next.stock++,item:data.item,unit:data.unit,qty:0,threshold:10})}
+  save();closeModal();renderOfficer();toast('Program saved');
+}
+function toggleProgram(id){const p=program(id);p.status=p.status==='Active'?'Archived':'Active';save();renderOfficer();toast('Program '+p.status.toLowerCase())}
+function stockForm(id){
+  const s=id?DB.stock.find(x=>x.id===id):{item:'',unit:'bag',qty:0,threshold:10};
+  modal(`<h2>${id?'Update stock item':'Record stock receipt'}</h2>
+  <label>Item name</label><input id="stItem" value="${esc(s.item)}" ${id?'disabled':''}>
+  <label>Unit</label><input id="stUnit" value="${esc(s.unit)}">
+  <div class="row"><div><label>Quantity to add (+) or adjust (−)</label><input id="stChange" type="number" value="0"></div><div><label>Low-stock threshold</label><input id="stThreshold" type="number" min="0" value="${s.threshold}"></div></div>
+  <div class="row" style="margin-top:12px"><button class="primary fixed" onclick="saveStock('${id||''}')">Save</button><button class="ghost fixed" onclick="closeModal()">Cancel</button></div>`);
+}
+function saveStock(id){
+  if(id){const s=DB.stock.find(x=>x.id===id);const ch=+$('stChange').value;s.threshold=+$('stThreshold').value;s.qty+=ch;s.unit=$('stUnit').value.trim();
+    if(ch!==0)DB.movements.push({id:'m'+DB.next.movement++,date:new Date().toISOString().slice(0,10),item:s.item,unit:s.unit,type:ch>0?'Receipt':'Adjustment',qty:ch,ref:'Manual entry'});
+  }else{
+    const item=$('stItem').value.trim();if(!item)return toast('Enter an item name.');
+    const ch=+$('stChange').value;DB.stock.push({id:'s'+DB.next.stock++,item,unit:$('stUnit').value.trim(),qty:ch,threshold:+$('stThreshold').value});
+    DB.movements.push({id:'m'+DB.next.movement++,date:new Date().toISOString().slice(0,10),item,unit:$('stUnit').value.trim(),type:'Receipt',qty:ch,ref:'Initial stock'});
+  }
+  save();closeModal();renderOfficer();toast('Inventory updated');
+}
+function renderReport(){
+  const b=$('repBarangay').value,pid=$('repProgram').value;
+  const rows=DB.applications.filter(a=>a.status==='Released'&&(!pid||a.programId===pid)&&(!b||user(a.farmerId).barangay===b));
+  const groups={};rows.forEach(a=>{const p=program(a.programId),f=user(a.farmerId);const k=`${p.name}|${f.barangay}|${(f.crops[0]||'—')}`;groups[k]??={program:p.name,barangay:f.barangay,crop:f.crops[0]||'—',farmers:0,items:0,unit:p.unit};groups[k].farmers++;groups[k].items+=p.qtyPerFarmer});
+  const vals=Object.values(groups);
+  $('reportOut').innerHTML=`<table><tr><th>Program</th><th>Barangay</th><th>Crop type</th><th>Farmers served</th><th>Items released</th></tr>${vals.map(v=>`<tr><td>${esc(v.program)}</td><td>${esc(v.barangay)}</td><td>${esc(v.crop)}</td><td>${v.farmers}</td><td>${v.items} ${esc(v.unit)}</td></tr>`).join('')||'<tr><td colspan="5" class="note">No released subsidies match the selected filters.</td></tr>'}</table>`;
+}
+
+renderSession();
+if(session&&user(session.userId)){if(session.role==='farmer'){show('farmer');renderFarmer()}else{show('officer');renderOfficer()}}
+</script>
+</body>
+</html>
