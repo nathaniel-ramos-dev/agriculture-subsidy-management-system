@@ -1,0 +1,11 @@
+<%- include('partials/header.ejs') %>
+<section class="mx-auto max-w-2xl py-12">
+  <p class="text-sm font-semibold uppercase tracking-wide text-green-700">Notice</p>
+  <h1 class="mt-2 text-2xl font-bold text-green-950 sm:text-3xl"><%= title %></h1>
+  <p class="mt-3 text-gray-700"><%= message %></p>
+  <div class="mt-6 grid gap-3 sm:flex sm:flex-wrap">
+    <a class="inline-flex min-h-12 items-center justify-center rounded-xl bg-green-800 px-5 font-semibold text-white hover:bg-green-900" href="/">Go to the home page</a>
+    <a class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-green-800 px-5 font-semibold text-green-900 hover:bg-green-50" href="/farmer/auth/login">Sign in</a>
+  </div>
+</section>
+<%- include('partials/footer.ejs') %>

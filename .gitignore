@@ -1,6 +1,18 @@
-node_modules/
-dist/
+# Local
+.DS_Store
+*.local
+*.log*
 .env
-.env.*
 !.env.example
-*.tsbuildinfo
+
+# Dist
+node_modules
+dist/
+
+# Profile
+.rspack-profile-*/
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea

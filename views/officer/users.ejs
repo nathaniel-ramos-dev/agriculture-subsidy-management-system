@@ -1,0 +1,95 @@
+<%- include('../partials/header.ejs') %>
+<%
+  const officerCount = users.filter((user) => user.role === 'officer').length;
+  const farmerCount = users.filter((user) => user.role === 'farmer').length;
+%>
+<section class="py-5">
+  <h1 class="text-3xl font-bold text-green-950">User accounts</h1>
+  <p class="mt-2 text-gray-700">
+    Change what a person can do in the system. Officers manage farmers, programs, applications
+    and stock. Farmers see only their own dashboard, profile and applications.
+  </p>
+
+  <div class="mt-4 rounded-xl border border-green-200 bg-green-100 p-4 text-sm text-green-950">
+    <p>
+      <strong><%= officerCount %></strong> officer<%= officerCount === 1 ? '' : 's' %> and
+      <strong><%= farmerCount %></strong> farmer<%= farmerCount === 1 ? '' : 's' %>.
+      A role change takes effect after that person signs out and signs in again.
+    </p>
+    <p class="mt-2">
+      You cannot change your own role. An officer can only become a farmer if the account
+      already has a farmer profile.
+    </p>
+  </div>
+</section>
+
+<section class="mt-6">
+  <% if (users.length) { %>
+    <div class="overflow-x-auto rounded-xl border border-green-200 bg-white">
+      <table class="w-full min-w-[820px] text-left text-sm">
+        <thead class="bg-green-50">
+          <tr>
+            <th class="p-3">Email</th>
+            <th class="p-3">Role</th>
+            <th class="p-3">Farmer profile</th>
+            <th class="p-3">Created</th>
+            <th class="p-3">Change role</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-green-100">
+          <% users.forEach((account) => { %>
+            <tr>
+              <td class="p-3 font-medium">
+                <%= account.email %>
+                <% if (account.id === currentUserId) { %>
+                  <span class="ml-2 rounded-full bg-green-800 px-2 py-0.5 text-xs font-semibold text-white">You</span>
+                <% } %>
+              </td>
+              <td class="p-3">
+                <% if (account.role === 'officer') { %>
+                  <span class="rounded-full bg-green-800 px-2 py-1 text-xs font-semibold text-white">Officer</span>
+                <% } else { %>
+                  <span class="rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-900">Farmer</span>
+                <% } %>
+              </td>
+              <td class="p-3">
+                <% if (account.full_name) { %>
+                  <%= account.full_name %><br><span class="text-gray-600"><%= account.barangay %></span>
+                <% } else { %>
+                  <span class="text-gray-500">No farmer profile</span>
+                <% } %>
+              </td>
+              <td class="p-3"><%= new Date(account.created_at).toLocaleDateString() %></td>
+              <td class="p-3">
+                <% if (account.id === currentUserId) { %>
+                  <span class="text-gray-500">Signed in now</span>
+                <% } else { %>
+                  <form class="flex flex-wrap items-center gap-2" method="post" action="/officer/users/<%= account.id %>/role">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <label class="sr-only" for="role-<%= account.id %>">Role for <%= account.email %></label>
+                    <select class="min-h-10 rounded-lg border border-gray-300 bg-white px-3" id="role-<%= account.id %>" name="role">
+                      <option value="farmer" <%= account.role === 'farmer' ? 'selected' : '' %>>Farmer</option>
+                      <option value="officer" <%= account.role === 'officer' ? 'selected' : '' %>>Officer</option>
+                    </select>
+                    <button
+                      class="min-h-10 rounded-lg border border-green-800 px-3 font-semibold text-green-900 hover:bg-green-50"
+                      type="submit"
+                      data-confirm
+                      data-confirm-icon="warning"
+                      data-confirm-title="Change the role for <%= account.email %>?"
+                      data-confirm-text="They will be signed out and must sign in again before the new role applies."
+                      data-confirm-ok="Yes, change role"
+                    >Save role</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <p class="rounded-xl bg-white p-5 text-gray-700">No accounts were found.</p>
+  <% } %>
+</section>
+<%- include('../partials/footer.ejs') %>

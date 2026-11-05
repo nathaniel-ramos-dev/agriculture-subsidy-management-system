@@ -1,29 +1,32 @@
 {
-  "name": "agriculture-subsidy-management-system",
+  "name": "asms",
+  "version": "1.0.0",
   "private": true,
-  "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"npm:dev:api\" \"npm:dev:web\"",
-    "dev:api": "tsx watch server/index.ts",
-    "dev:web": "vite --host 0.0.0.0",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "tsc -b --pretty"
-  },
-  "dependencies": {
-    "@neondatabase/serverless": "^1.0.2",
-    "bootstrap": "^5.3.8",
-    "express": "^5.1.0",
-    "htmx.org": "^2.0.8"
+    "build": "vite build",
+    "check": "biome check",
+    "dev": "node server.js",
+    "format": "biome format --write",
+    "seed:demo": "node server/seed-demo.js",
+    "start": "NODE_ENV=production node server.js"
   },
   "devDependencies": {
-    "@types/bootstrap": "^5.2.11",
-    "@types/express": "^5.0.3",
-    "@types/node": "^24.3.0",
-    "concurrently": "^9.2.0",
-    "tsx": "^4.20.5",
-    "typescript": "~5.9.2",
-    "vite": "^7.1.5"
+    "@biomejs/biome": "2.5.15",
+    "@tailwindcss/vite": "^4.3.3",
+    "tailwindcss": "^4.3.3",
+    "vite": "^7.1.12"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "connect-pg-simple": "^10.0.0",
+    "dotenv": "^16.4.7",
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "express-session": "^1.18.2",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3",
+    "sweetalert2": "^11.26.25"
   }
 }

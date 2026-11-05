@@ -1,0 +1,45 @@
+<%- include('../partials/header.ejs') %>
+<section class="py-5">
+  <p class="text-sm font-semibold uppercase tracking-wide text-green-700">Agriculture Officer</p>
+  <h1 class="mt-1 text-3xl font-bold text-green-950">Officer dashboard</h1>
+  <p class="mt-2 text-gray-700">Review applications, manage farm support programs, and keep distribution records current.</p>
+</section>
+
+<section class="grid gap-4 sm:grid-cols-3">
+  <a class="rounded-xl border border-green-100 bg-white p-5 hover:border-green-500" href="/officer/applications">
+    <p class="text-sm text-gray-600">Pending applications</p><p class="mt-1 text-3xl font-bold text-green-900"><%= counts.pending %></p>
+  </a>
+  <a class="rounded-xl border border-green-100 bg-white p-5 hover:border-green-500" href="/officer/farmers">
+    <p class="text-sm text-gray-600">Registered farmers</p><p class="mt-1 text-3xl font-bold text-green-900"><%= counts.farmers %></p>
+  </a>
+  <a class="rounded-xl border border-green-100 bg-white p-5 hover:border-green-500" href="/officer/programs">
+    <p class="text-sm text-gray-600">Open programs</p><p class="mt-1 text-3xl font-bold text-green-900"><%= counts.programs %></p>
+  </a>
+</section>
+
+<section class="mt-8">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-xl font-bold">Recent applications</h2>
+    <a class="font-semibold text-green-800 underline" href="/officer/applications">Review application queue</a>
+  </div>
+  <% if (applications.length) { %>
+    <div class="mt-3 overflow-x-auto rounded-xl border border-green-100 bg-white">
+      <table class="w-full min-w-[540px] text-left text-sm">
+        <thead class="bg-green-50"><tr><th class="p-3">Farmer</th><th class="p-3">Program</th><th class="p-3">Status</th><th class="p-3">Open</th></tr></thead>
+        <tbody class="divide-y divide-green-100">
+          <% applications.forEach((application) => { %><tr><td class="p-3"><%= application.full_name %></td><td class="p-3"><%= application.program_name %></td><td class="p-3 capitalize"><%= application.status %></td><td class="p-3"><a class="font-medium text-green-800 underline" href="/officer/applications/<%= application.id %>">View application</a></td></tr><% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %><p class="mt-3 rounded-xl bg-white p-5 text-gray-700">No applications have been submitted yet.</p><% } %>
+</section>
+
+<section class="mt-8">
+  <h2 class="text-xl font-bold">Low-stock alerts</h2>
+  <% if (lowStock.length) { %>
+    <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+      <% lowStock.forEach((item) => { %><li class="rounded-xl border border-amber-300 bg-amber-50 p-4"><strong><%= item.item_name %></strong>: <%= item.quantity_on_hand %> <%= item.item_unit %> remaining (alert at <%= item.low_stock_threshold %>). <a class="font-semibold underline" href="/officer/inventory">Update inventory</a></li><% }) %>
+    </ul>
+  <% } else { %><p class="mt-3 rounded-xl bg-white p-4 text-gray-700">No items are currently below their low-stock threshold.</p><% } %>
+</section>
+<%- include('../partials/footer.ejs') %>

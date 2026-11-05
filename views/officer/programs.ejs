@@ -1,0 +1,87 @@
+<%- include('../partials/header.ejs') %>
+<section class="py-5">
+  <h1 class="text-3xl font-bold text-green-950">Subsidy programs</h1>
+  <p class="mt-2 text-gray-700">Create programs from inventoried items, set eligibility requirements and slot limits, and archive expired programs.</p>
+</section>
+
+<details class="rounded-xl border border-green-200 bg-white p-5" open>
+  <summary class="cursor-pointer text-xl font-semibold text-green-900">Create a subsidy program</summary>
+  <% if (stockItems.length) { %>
+    <form class="mt-5 grid gap-4 sm:grid-cols-2" method="post" action="/officer/programs">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="grid gap-1 sm:col-span-2" for="program-name">Program name<input class="rounded border border-gray-300 p-2" id="program-name" name="name" placeholder="Rice Assistance Program 2026" required></label>
+      <label class="grid gap-1 sm:col-span-2" for="description">Description<textarea class="rounded border border-gray-300 p-2" id="description" name="description" rows="2" placeholder="Short description shown to farmers."></textarea></label>
+      <label class="grid gap-1" for="stock_item_id">Subsidy item<select class="rounded border border-gray-300 p-2" id="stock_item_id" name="stock_item_id" required><option value="">Select an inventory item</option><% stockItems.forEach((item) => { %><option value="<%= item.id %>"><%= item.item_name %> (<%= item.item_unit %>)</option><% }) %></select></label>
+      <label class="grid gap-1" for="quantity_per_farmer">Quantity per farmer<input class="rounded border border-gray-300 p-2" id="quantity_per_farmer" name="quantity_per_farmer" type="number" min="0.01" step="0.01" placeholder="2.00" required></label>
+      <label class="grid gap-1" for="slot_limit">Number of farmer slots<input class="rounded border border-gray-300 p-2" id="slot_limit" name="slot_limit" type="number" min="1" step="1" placeholder="100" required></label>
+      <label class="grid gap-1" for="application_deadline">Application deadline<input class="rounded border border-gray-300 p-2" id="application_deadline" name="application_deadline" type="date" required></label>
+      <div class="grid gap-1 sm:col-span-2" data-barangay-autocomplete data-multiple="true" data-name="covered_barangays">
+        <label for="covered_barangays">Covered barangays</label>
+        <span class="text-sm text-gray-600">Leave empty to cover all barangays. Type a barangay name, then pick it from the list.</span>
+        <div class="flex flex-wrap gap-2" data-barangay-chips></div>
+        <div class="relative">
+          <input class="w-full rounded border border-gray-300 p-2" id="covered_barangays" type="text" autocomplete="off" placeholder="e.g. Centro Poblacion, City of Ilagan" data-barangay-input>
+        </div>
+        <div data-barangay-values></div>
+      </div>
+      <label class="grid gap-1" for="qualified_crops">Eligible crops <span class="text-sm text-gray-600">Leave blank for all crops; otherwise separate with commas.</span><input class="rounded border border-gray-300 p-2" id="qualified_crops" name="qualified_crops" placeholder="Rice, corn"></label>
+      <label class="grid gap-1" for="min_farm_hectares">Minimum farm size (ha)<input class="rounded border border-gray-300 p-2" id="min_farm_hectares" name="min_farm_hectares" type="number" min="0" step="0.01" value="0" placeholder="0.00" required></label>
+      <label class="grid gap-1" for="max_farm_hectares">Maximum farm size (ha)<input class="rounded border border-gray-300 p-2" id="max_farm_hectares" name="max_farm_hectares" type="number" min="0" step="0.01" value="999999" placeholder="5.00" required></label>
+      <button class="rounded-lg bg-green-800 px-5 py-3 font-semibold text-white sm:col-span-2 sm:justify-self-start" type="submit">Create program</button>
+    </form>
+  <% } else { %>
+    <p class="mt-4 rounded-lg bg-amber-50 p-4 text-amber-950">Add a stock item in <a class="font-semibold underline" href="/officer/inventory">Stock Inventory</a> before creating a subsidy program.</p>
+  <% } %>
+</details>
+
+<section class="mt-8">
+  <h2 class="text-2xl font-bold">All programs</h2>
+  <% if (programs.length) { %>
+    <div class="mt-4 grid gap-4">
+      <% programs.forEach((program) => { %>
+        <details class="rounded-xl border border-green-100 bg-white p-5">
+          <summary class="cursor-pointer">
+            <span class="font-semibold"><%= program.name %></span>
+            <span class="ml-2 rounded-full px-2 py-1 text-xs font-medium capitalize <%= program.status === 'active' ? 'bg-green-100 text-green-900' : 'bg-gray-100 text-gray-700' %>"><%= program.status %></span>
+            <span class="ml-2 text-sm text-gray-600"><%= program.claimed_slots %> / <%= program.slot_limit %> slots · deadline <%= new Date(`${program.application_deadline}T00:00:00`).toLocaleDateString() %></span>
+          </summary>
+          <form class="mt-5 grid gap-3 sm:grid-cols-2" method="post" action="/officer/programs/<%= program.id %>/update">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <label class="grid gap-1 sm:col-span-2" for="name-<%= program.id %>">Program name<input class="rounded border border-gray-300 p-2" id="name-<%= program.id %>" name="name" value="<%= program.name %>" placeholder="Rice Assistance Program 2026" required></label>
+            <label class="grid gap-1 sm:col-span-2" for="description-<%= program.id %>">Description<textarea class="rounded border border-gray-300 p-2" id="description-<%= program.id %>" name="description" rows="2" placeholder="Short description shown to farmers."><%= program.description %></textarea></label>
+            <label class="grid gap-1" for="stock-item-<%= program.id %>">Subsidy item<select class="rounded border border-gray-300 p-2" id="stock-item-<%= program.id %>" name="stock_item_id" required><% stockItems.forEach((item) => { %><option value="<%= item.id %>" <%= item.id === program.stock_item_id ? 'selected' : '' %>><%= item.item_name %> (<%= item.item_unit %>)</option><% }) %></select></label>
+            <label class="grid gap-1" for="quantity-<%= program.id %>">Quantity per farmer<input class="rounded border border-gray-300 p-2" id="quantity-<%= program.id %>" name="quantity_per_farmer" type="number" min="0.01" step="0.01" value="<%= program.quantity_per_farmer %>" placeholder="2.00" required></label>
+            <label class="grid gap-1" for="slots-<%= program.id %>">Slots<input class="rounded border border-gray-300 p-2" id="slots-<%= program.id %>" name="slot_limit" type="number" min="<%= Math.max(program.claimed_slots, 1) %>" value="<%= program.slot_limit %>" placeholder="100" required></label>
+            <label class="grid gap-1" for="deadline-<%= program.id %>">Deadline<input class="rounded border border-gray-300 p-2" id="deadline-<%= program.id %>" name="application_deadline" type="date" value="<%= new Date(program.application_deadline).toISOString().slice(0, 10) %>" required></label>
+            <div class="grid gap-1 sm:col-span-2" data-barangay-autocomplete data-multiple="true" data-name="covered_barangays">
+              <label for="barangays-<%= program.id %>">Covered barangays</label>
+              <span class="text-sm text-gray-600">Leave empty to cover all barangays. Type a barangay name, then pick it from the list.</span>
+              <div class="flex flex-wrap gap-2" data-barangay-chips>
+                <% program.covered_barangays.forEach((barangay) => { %><span class="inline-flex items-center gap-2 rounded-full bg-green-100 px-3 py-1 text-sm text-green-900" data-barangay-chip data-value="<%= barangay %>"><span><%= barangay %></span></span><% }) %>
+              </div>
+              <div class="relative">
+                <input class="w-full rounded border border-gray-300 p-2" id="barangays-<%= program.id %>" type="text" autocomplete="off" placeholder="e.g. Centro Poblacion, City of Ilagan" data-barangay-input>
+              </div>
+              <div data-barangay-values>
+                <% program.covered_barangays.forEach((barangay) => { %><input type="hidden" name="covered_barangays" value="<%= barangay %>"><% }) %>
+              </div>
+            </div>
+            <label class="grid gap-1" for="crops-<%= program.id %>">Qualified crops <span class="text-sm text-gray-600">Leave blank for all crops; otherwise separate with commas.</span><input class="rounded border border-gray-300 p-2" id="crops-<%= program.id %>" name="qualified_crops" value="<%= program.qualified_crops.join(', ') %>" placeholder="Rice, corn"></label>
+            <label class="grid gap-1" for="min-<%= program.id %>">Minimum farm size (ha)<input class="rounded border border-gray-300 p-2" id="min-<%= program.id %>" name="min_farm_hectares" type="number" min="0" step="0.01" value="<%= program.min_farm_hectares %>" placeholder="0.00" required></label>
+            <label class="grid gap-1" for="max-<%= program.id %>">Maximum farm size (ha)<input class="rounded border border-gray-300 p-2" id="max-<%= program.id %>" name="max_farm_hectares" type="number" min="0" step="0.01" value="<%= program.max_farm_hectares %>" placeholder="5.00" required></label>
+            <button class="rounded-lg bg-green-800 px-4 py-2 font-semibold text-white sm:col-span-2 sm:justify-self-start" type="submit">Save program</button>
+          </form>
+          <form class="mt-3" method="post" action="/officer/programs/<%= program.id %>/<%= program.status === 'active' ? 'archive' : 'restore' %>">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <% if (program.status === 'active') { %>
+              <button class="min-h-12 rounded-lg border border-gray-400 px-4 font-semibold text-gray-800 hover:bg-gray-50" type="submit" data-confirm data-confirm-icon="warning" data-confirm-title="Archive this program?" data-confirm-text="Farmers will no longer see it. Applications already submitted are kept." data-confirm-ok="Yes, archive" data-confirm-danger="true">Archive program</button>
+            <% } else { %>
+              <button class="min-h-12 rounded-lg border border-green-700 px-4 font-semibold text-green-900 hover:bg-green-50" type="submit" data-confirm data-confirm-icon="question" data-confirm-title="Restore this program?" data-confirm-text="Farmers will see it again if the deadline has not passed." data-confirm-ok="Yes, restore">Restore program</button>
+            <% } %>
+          </form>
+        </details>
+      <% }) %>
+    </div>
+  <% } else { %><p class="mt-3 rounded-xl bg-white p-5 text-gray-700">No programs have been created.</p><% } %>
+</section>
+<%- include('../partials/footer.ejs') %>

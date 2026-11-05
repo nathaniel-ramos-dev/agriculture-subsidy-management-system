@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Agriculture Subsidy Management System for Cagayan Valley — manage farmer records, subsidy programs, applications, and distribution reports.">
+    <title><%= title %> | Agriculture Subsidy Management System</title>
+    <link rel="icon" href="/logo.svg" type="image/svg+xml">
+    <% if (isProduction) { %>
+      <% assets.forEach((asset) => { %><link rel="stylesheet" href="/<%= asset %>"><% }) %>
+    <% } else { %>
+      <script type="module" src="/@vite/client"></script>
+    <% } %>
+    <script type="module" src="<%= mainScript %>"></script>
+  </head>
+  <body
+    class="flex min-h-screen flex-col bg-green-50 text-gray-900 antialiased"
+    <% if (flash) { %>data-flash-type="<%= flash.type %>" data-flash-message="<%= flash.message %>"<% } %>
+  >
+    <a class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-green-900 focus:shadow-xl" href="#main-content">Skip to main content</a>
+
+    <header class="print:hidden">
+      <div class="bg-green-950 text-green-100">
+        <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-4 py-1.5 text-xs">
+          <p class="font-semibold uppercase tracking-wider">Republic of the Philippines</p>
+          <p class="hidden sm:block">Department of Agriculture &middot; Region II (Cagayan Valley)</p>
+        </div>
+      </div>
+
+      <div class="border-b-4 border-yellow-500 bg-green-900 text-white">
+        <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-4">
+          <a class="flex items-center gap-3" href="/">
+            <img class="h-12 w-12 shrink-0" src="/logo.svg" alt="" width="48" height="48">
+            <span class="leading-tight">
+              <span class="block text-base font-bold sm:text-xl">Agriculture Subsidy Management System</span>
+              <span class="block text-xs text-green-200 sm:text-sm">Serving the farmers of Cagayan Valley</span>
+            </span>
+          </a>
+        </div>
+      </div>
+
+      <div class="bg-green-800 text-white">
+        <nav aria-label="Main menu" class="mx-auto max-w-6xl px-2 sm:px-4">
+          <ul class="flex flex-wrap items-center gap-x-1 py-1 text-sm">
+            <% if (user?.role === 'officer') { %>
+              <% const officerLinks = [
+                { path: '/officer/dashboard', label: 'Dashboard' },
+                { path: '/officer/farmers', label: 'Farmers' },
+                { path: '/officer/programs', label: 'Programs' },
+                { path: '/officer/applications', label: 'Applications' },
+                { path: '/officer/inventory', label: 'Inventory' },
+                { path: '/officer/users', label: 'Users' },
+                { path: '/officer/reports', label: 'Reports' },
+                { path: '/account/security', label: 'Account' },
+              ]; %>
+              <% officerLinks.forEach((link) => { %>
+                <% const active = currentPath === link.path; %>
+                <li>
+                  <a class="block rounded-lg px-3 py-3 font-medium <%= active ? 'bg-green-700' : 'hover:bg-green-700' %>" href="<%= link.path %>"<% if (active) { %> aria-current="page"<% } %>><%= link.label %></a>
+                </li>
+              <% }) %>
+              <li class="ml-auto">
+                <form method="post" action="/officer/logout">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="block rounded-lg px-3 py-3 font-medium hover:bg-green-700" type="submit" data-confirm data-confirm-icon="info" data-confirm-title="Sign out?" data-confirm-text="You will need to sign in again to continue your work." data-confirm-ok="Yes, sign out">Sign out</button>
+                </form>
+              </li>
+            <% } else if (user?.role === 'farmer') { %>
+              <% const farmerLinks = [
+                { path: '/farmer/dashboard', label: 'My dashboard' },
+                { path: '/farmer/profile', label: 'My profile' },
+                { path: '/account/security', label: 'Account' },
+              ]; %>
+              <% farmerLinks.forEach((link) => { %>
+                <% const active = currentPath === link.path; %>
+                <li>
+                  <a class="block rounded-lg px-3 py-3 font-medium <%= active ? 'bg-green-700' : 'hover:bg-green-700' %>" href="<%= link.path %>"<% if (active) { %> aria-current="page"<% } %>><%= link.label %></a>
+                </li>
+              <% }) %>
+              <li class="ml-auto">
+                <form method="post" action="/auth/logout">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="block rounded-lg px-3 py-3 font-medium hover:bg-green-700" type="submit" data-confirm data-confirm-icon="info" data-confirm-title="Sign out?" data-confirm-text="You will need to sign in again to continue." data-confirm-ok="Yes, sign out">Sign out</button>
+                </form>
+              </li>
+            <% } else { %>
+              <li>
+                <a class="block rounded-lg px-3 py-3 font-medium <%= currentPath === '/' ? 'bg-green-700' : 'hover:bg-green-700' %>" href="/">Home</a>
+              </li>
+              <li>
+                <a class="block rounded-lg px-3 py-3 font-medium <%= currentPath === '/farmer/auth/login' ? 'bg-green-700' : 'hover:bg-green-700' %>" href="/farmer/auth/login">Sign in</a>
+              </li>
+              <li>
+                <a class="block rounded-lg px-3 py-3 font-medium <%= currentPath === '/farmer/auth/register' ? 'bg-green-700' : 'hover:bg-green-700' %>" href="/farmer/auth/register">Create a farmer account</a>
+              </li>
+            <% } %>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
+      <% if (flash) { %>
+        <div class="mb-5 rounded-xl border px-4 py-3 <%= flash.type === 'error' ? 'border-red-300 bg-red-50 text-red-900' : 'border-green-300 bg-green-50 text-green-900' %>" role="status" data-flash-banner>
+          <%= flash.message %>
+        </div>
+      <% } %>

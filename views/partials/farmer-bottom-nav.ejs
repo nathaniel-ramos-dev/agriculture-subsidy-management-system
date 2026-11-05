@@ -1,0 +1,28 @@
+<nav aria-label="Shortcuts" class="fixed inset-x-0 bottom-0 z-30 border-t border-green-200 bg-white shadow-[0_-4px_16px_rgba(20,83,45,0.12)] print:hidden sm:hidden">
+  <ul class="grid grid-cols-4">
+    <li>
+      <a class="flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold <%= active === 'home' ? 'bg-green-50 text-green-900' : 'text-gray-700' %>" href="/farmer/dashboard"<% if (active === 'home') { %> aria-current="page"<% } %>>
+        <svg class="h-6 w-6" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5"/></svg>
+        Home
+      </a>
+    </li>
+    <li>
+      <a class="flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold <%= active === 'programs' ? 'bg-green-50 text-green-900' : 'text-gray-700' %>" href="/farmer/dashboard#programs">
+        <svg class="h-6 w-6" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8.5h16v11H4zM4 8.5 6 4h12l2 4.5M12 8.5V19.5M8 8.5V4m8 4.5V4"/></svg>
+        Programs
+      </a>
+    </li>
+    <li>
+      <a class="flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold <%= active === 'applications' ? 'bg-green-50 text-green-900' : 'text-gray-700' %>" href="/farmer/dashboard#applications">
+        <svg class="h-6 w-6" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4h6v3H9zM7 5.5H5.5A1.5 1.5 0 0 0 4 7v12.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H17M8 12h8M8 16h5"/></svg>
+        Applications
+      </a>
+    </li>
+    <li>
+      <a class="flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold <%= active === 'profile' ? 'bg-green-50 text-green-900' : 'text-gray-700' %>" href="/farmer/profile"<% if (active === 'profile') { %> aria-current="page"<% } %>>
+        <svg class="h-6 w-6" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 9a7 7 0 0 0-14 0"/></svg>
+        Profile
+      </a>
+    </li>
+  </ul>
+</nav>

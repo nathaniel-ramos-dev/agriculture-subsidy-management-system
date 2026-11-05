@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@source "../views";
+@source "../src";
+
+/* A clear, high-contrast focus ring for keyboard and assistive-technology users. */
+:focus-visible {
+  outline: 3px solid #eab308;
+  outline-offset: 2px;
+}
+
+/* SweetAlert sits on top of the page; match the system font and wrapping. */
+.swal2-popup {
+  font-family: inherit;
+}
+
+.swal2-html-container {
+  overflow-wrap: anywhere;
+}
