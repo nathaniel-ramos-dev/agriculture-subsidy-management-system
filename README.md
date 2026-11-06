@@ -65,6 +65,8 @@ The production server serves the Vite build from `dist/` and renders the same EJ
 
 ### Deploying to Render
 
+Live at **https://asms-pdfx.onrender.com** (free plan, spins down after inactivity, so the first request after a quiet period takes a few seconds).
+
 [render.yaml](./render.yaml) describes the service, so Render can create it from the blueprint. The repo is private, so grant the Render GitHub App access to it first.
 
 1. In Render, choose **New → Blueprint**, pick this repository, and apply. Build command is `pnpm install --frozen-lockfile && pnpm run build`; start command is `pnpm start`.
