@@ -84,7 +84,7 @@ function redirectWithMessage(req, res, path, type, message) {
 function requireRole(role) {
   return (req, res, next) => {
     if (!req.session.user) {
-      return res.redirect('/farmer/auth/login');
+      return res.redirect('/login');
     }
 
     if (req.session.user.role !== role) {
@@ -99,6 +99,18 @@ function requireRole(role) {
   };
 }
 
+function sameOriginReferer(req) {
+  const referer = req.get('referer');
+  if (!referer) return null;
+  try {
+    const url = new URL(referer);
+    if (url.host !== req.get('host')) return null;
+    return url.pathname + url.search;
+  } catch {
+    return null;
+  }
+}
+
 function csrfProtection(req, res, next) {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
     return next();
@@ -109,16 +121,54 @@ function csrfProtection(req, res, next) {
     typeof token === 'string' ? Buffer.from(token) : Buffer.alloc(0);
   const sessionToken = Buffer.from(req.session.csrfToken ?? '');
   if (
-    submittedToken.length !== sessionToken.length ||
-    !sessionToken.length ||
-    !crypto.timingSafeEqual(submittedToken, sessionToken)
+    sessionToken.length &&
+    submittedToken.length === sessionToken.length &&
+    crypto.timingSafeEqual(submittedToken, sessionToken)
   ) {
-    return res
-      .status(403)
-      .send('This form expired. Return to the page and try again.');
+    return next();
   }
 
-  next();
+  const hasSessionCookie = /(?:^|;\s*)asms\.sid=/.test(
+    req.headers.cookie ?? '',
+  );
+  console.warn(
+    `CSRF check failed: ${req.method} ${req.originalUrl} (session cookie ${
+      hasSessionCookie ? 'present' : 'missing'
+    }, form token ${submittedToken.length ? 'present' : 'missing'})`,
+  );
+
+  if (!hasSessionCookie) {
+    // Without the cookie there is no session to compare against, so no form
+    // can ever validate. Say so instead of looping the user back to a page
+    // that will keep failing.
+    return renderError(
+      res,
+      403,
+      'Cookies are required',
+      'Your browser did not send this site’s session cookie, so the form could not be verified. Allow cookies for this site (or leave private browsing) and try again.',
+    );
+  }
+
+  // The session itself is fine, so only the submitted token was stale: an old
+  // tab, a page restored from the back/forward cache, or a cookie that arrived
+  // after the form was rendered. Send the user back to the page that submitted
+  // the form so it re-renders with a fresh token instead of dead-ending here.
+  const back = sameOriginReferer(req);
+  if (back) {
+    flash(
+      req,
+      'error',
+      'That form had expired. It has been refreshed — please submit it again.',
+    );
+    return res.redirect(303, back);
+  }
+
+  return renderError(
+    res,
+    403,
+    'Form expired',
+    'This form expired. Return to the page and try again.',
+  );
 }
 
 function renderError(res, status, title, message) {
@@ -168,6 +218,33 @@ export async function createApp() {
   app.disable('x-powered-by');
   app.set('views', viewsDir);
   app.set('view engine', 'ejs');
+
+  // Rendered pages carry a session-bound CSRF token, so they must never be
+  // replayed from the browser cache or the back/forward cache: a cached copy
+  // submits a token that no longer matches the session. Only rendered HTML is
+  // marked no-store, so static assets keep their normal caching.
+  app.use((_req, res, next) => {
+    const render = res.render.bind(res);
+    res.render = (view, options, callback) => {
+      res.set('Cache-Control', 'no-store');
+      return render(view, options, callback);
+    };
+    next();
+  });
+
+  // TLS usually terminates at a reverse proxy, so Express needs to trust
+  // X-Forwarded-Proto before req.secure can be believed. Without this the
+  // session cookie below would never be marked secure (or, worse, would be
+  // marked secure while the browser is on plain HTTP and silently dropped).
+  const trustProxyHops = Number.parseInt(
+    process.env.TRUST_PROXY_HOPS ?? '',
+    10,
+  );
+  if (Number.isInteger(trustProxyHops) && trustProxyHops >= 0) {
+    app.set('trust proxy', trustProxyHops);
+  } else if (isProduction) {
+    app.set('trust proxy', 1);
+  }
   app.use(
     helmet({
       contentSecurityPolicy: isProduction
@@ -197,7 +274,13 @@ export async function createApp() {
       cookie: {
         httpOnly: true,
         sameSite: 'lax',
-        secure: isProduction,
+        // "auto" marks the cookie Secure only when the request itself arrived
+        // over HTTPS. Tying this to NODE_ENV alone breaks every plain-HTTP
+        // origin (localhost, LAN, a bare container): express-session then
+        // refuses to send Set-Cookie, so the CSRF token rendered into a form
+        // can never be matched on submit and every POST fails with
+        // "This form expired."
+        secure: 'auto',
         maxAge: 1000 * 60 * 60 * 8,
       },
     }),
@@ -362,35 +445,54 @@ export async function createApp() {
     }),
   );
 
-  app.get('/farmer/auth/login', (_req, res) =>
-    res.render('farmer/auth/login', { title: 'Sign In' }),
+  app.get('/officer/auth/register', (_req, res) =>
+    res.render('officer/auth/register', { title: 'Officer Registration' }),
   );
   app.post(
-    '/farmer/auth/login',
+    '/officer/auth/register',
     authLimiter,
     asyncRoute(async (req, res) => {
       const email = String(req.body.email ?? '')
         .trim()
         .toLowerCase();
       const password = String(req.body.password ?? '');
-      const result = await pool.query(
-        'SELECT id, role, email, password_hash FROM accounts WHERE email = $1',
-        [email],
-      );
-      const account = result.rows[0];
-      const passwordMatches =
-        account && isValidPassword(password)
-          ? await bcrypt.compare(password, account.password_hash)
-          : await bcrypt.compare(password, dummyPasswordHash);
+      const confirmPassword = String(req.body.confirm_password ?? '');
 
-      if (!account || !passwordMatches) {
+      if (
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        !isValidPassword(password) ||
+        password !== confirmPassword
+      ) {
         return redirectWithMessage(
           req,
           res,
-          '/farmer/auth/login',
+          '/officer/auth/register',
           'error',
-          'Email or password is incorrect.',
+          'Enter a valid email address and a password of at least 10 characters. Both password fields must match.',
         );
+      }
+
+      const passwordHash = await bcrypt.hash(password, 12);
+      let account;
+      try {
+        const inserted = await pool.query(
+          `INSERT INTO accounts (role, email, password_hash)
+           VALUES ('officer', $1, $2)
+           RETURNING id, role, email`,
+          [email, passwordHash],
+        );
+        account = inserted.rows[0];
+      } catch (error) {
+        if (error.code === '23505') {
+          return redirectWithMessage(
+            req,
+            res,
+            '/officer/auth/register',
+            'error',
+            'An account with that email address already exists.',
+          );
+        }
+        throw error;
       }
 
       await new Promise((resolve, reject) =>
@@ -402,11 +504,70 @@ export async function createApp() {
         email: account.email,
       };
       req.session.csrfToken = crypto.randomBytes(32).toString('hex');
-      return res.redirect(
-        account.role === 'officer' ? '/officer/dashboard' : '/farmer/dashboard',
+      return redirectWithMessage(
+        req,
+        res,
+        '/officer/dashboard',
+        'success',
+        'Your officer account is ready.',
       );
     }),
   );
+
+  // One canonical sign-in URL for both roles: the role is read from the
+  // account after authentication, so officers do not need their own form.
+  const renderLogin = (_req, res) =>
+    res.render('farmer/auth/login', { title: 'Sign In' });
+
+  app.get('/login', renderLogin);
+  // Older/bookmarked paths for the same form.
+  app.get('/farmer/auth/login', (_req, res) => res.redirect(302, '/login'));
+  app.get('/officer/auth/login', (_req, res) => res.redirect(302, '/login'));
+
+  const submitLogin = asyncRoute(async (req, res) => {
+    const email = String(req.body.email ?? '')
+      .trim()
+      .toLowerCase();
+    const password = String(req.body.password ?? '');
+    const result = await pool.query(
+      'SELECT id, role, email, password_hash FROM accounts WHERE email = $1',
+      [email],
+    );
+    const account = result.rows[0];
+    const passwordMatches =
+      account && isValidPassword(password)
+        ? await bcrypt.compare(password, account.password_hash)
+        : await bcrypt.compare(password, dummyPasswordHash);
+
+    if (!account || !passwordMatches) {
+      return redirectWithMessage(
+        req,
+        res,
+        '/login',
+        'error',
+        'Email or password is incorrect.',
+      );
+    }
+
+    await new Promise((resolve, reject) =>
+      req.session.regenerate((error) => (error ? reject(error) : resolve())),
+    );
+    req.session.user = {
+      id: account.id,
+      role: account.role,
+      email: account.email,
+    };
+    req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+    return res.redirect(
+      account.role === 'officer' ? '/officer/dashboard' : '/farmer/dashboard',
+    );
+  });
+
+  app.post('/login', authLimiter, submitLogin);
+  // The previous URLs still accept submissions so a tab left open across the
+  // deploy keeps working instead of failing on a missing route.
+  app.post('/farmer/auth/login', authLimiter, submitLogin);
+  app.post('/officer/auth/login', authLimiter, submitLogin);
   app.post('/auth/logout', requireRole('farmer'), (req, res, next) => {
     req.session.destroy((error) => {
       if (error) return next(error);
@@ -424,14 +585,14 @@ export async function createApp() {
   app.get(
     '/account/security',
     asyncRoute(async (req, res) => {
-      if (!req.session.user) return res.redirect('/farmer/auth/login');
+      if (!req.session.user) return res.redirect('/login');
       res.render('account/security', { title: 'Account Security' });
     }),
   );
   app.post(
     '/account/security',
     asyncRoute(async (req, res) => {
-      if (!req.session.user) return res.redirect('/farmer/auth/login');
+      if (!req.session.user) return res.redirect('/login');
       const currentPassword = String(req.body.current_password ?? '');
       const nextEmail = String(req.body.email ?? '')
         .trim()

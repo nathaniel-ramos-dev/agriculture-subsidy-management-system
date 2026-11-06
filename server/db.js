@@ -10,12 +10,23 @@ if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL is required. Set it in the root .env file.');
 }
 
+// Neon (PostgreSQL 17+) supports "direct" TLS negotiation, where the TLS
+// handshake starts immediately on the socket. The default "postgres"
+// negotiation sends an 8-byte SSLRequest first and waits for the server's
+// single-byte reply; some networks silently drop that exchange, which makes
+// every connection hang until connectionTimeoutMillis fires. Direct
+// negotiation avoids that extra round trip, so it is the default here.
+const sslNegotiation =
+  process.env.DATABASE_SSL_NEGOTIATION === 'postgres' ? 'postgres' : 'direct';
+
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: true },
+  sslnegotiation: sslNegotiation,
+  keepAlive: true,
   max: 10,
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 15_000,
 });
 
 let barangayList = [];

@@ -1,0 +1,49 @@
+<%- include('../../partials/header.ejs') %>
+<section class="mx-auto max-w-md py-8 sm:py-12">
+  <h1 class="text-2xl font-bold text-green-950 sm:text-3xl">Create an officer account</h1>
+  <p class="mt-2 text-gray-700">
+    This form is for agriculture office staff only. It creates an account that can review
+    farmer applications, manage subsidy programs, and record stock releases.
+  </p>
+
+  <div class="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+    <p class="font-semibold">Only share this link with office staff.</p>
+    <p class="mt-1">
+      Anyone who opens it and finishes this form gets full officer access, so send it
+      directly to the person who needs the account.
+    </p>
+  </div>
+
+  <form class="mt-6 grid gap-5 rounded-2xl border border-green-200 bg-white p-5 shadow-sm sm:p-6" method="post" action="/officer/auth/register">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+    <div class="grid gap-1">
+      <label class="font-semibold" for="email">Work email address</label>
+      <p class="text-sm text-gray-600" id="email-help">You will use this to sign in.</p>
+      <input class="min-h-12 w-full rounded-xl border-2 border-gray-300 p-3 text-base" aria-describedby="email-help" id="email" name="email" type="email" autocomplete="email" placeholder="name@example.gov.ph" required>
+    </div>
+
+    <div class="grid gap-1">
+      <label class="font-semibold" for="password">Password</label>
+      <p class="text-sm text-gray-600" id="password-help">At least 10 characters. Keep it secret.</p>
+      <input class="min-h-12 w-full rounded-xl border-2 border-gray-300 p-3 text-base" aria-describedby="password-help" id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="At least 10 characters" required>
+    </div>
+
+    <div class="grid gap-1">
+      <label class="font-semibold" for="confirm_password">Confirm password</label>
+      <p class="text-sm text-gray-600" id="confirm_password-help">Type the same password again.</p>
+      <input class="min-h-12 w-full rounded-xl border-2 border-gray-300 p-3 text-base" aria-describedby="confirm_password-help" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="Repeat your password" required>
+    </div>
+
+    <button class="min-h-14 w-full rounded-xl bg-green-800 px-5 text-base font-semibold text-white hover:bg-green-900" type="submit">Create officer account</button>
+  </form>
+
+  <p class="mt-5 text-center">
+    Already have an account?
+    <a class="font-semibold text-green-800 underline" href="/login">Sign in here</a>.
+  </p>
+  <p class="mt-2 text-center text-sm">
+    <a class="font-semibold text-green-800 underline" href="/">&larr; Back to the home page</a>
+  </p>
+</section>
+<%- include('../../partials/footer.ejs') %>
