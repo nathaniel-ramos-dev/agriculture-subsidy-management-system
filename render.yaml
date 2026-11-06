@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: asms
+    runtime: node
+    plan: free
+    # Closest Render region to the Neon project (aws-ap-southeast-1).
+    region: singapore
+    buildCommand: pnpm install --frozen-lockfile && pnpm run build
+    startCommand: pnpm start
+    # Hits Postgres with SELECT 1, so a passing check also proves Neon is reachable.
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_SSL_NEGOTIATION
+        value: direct
+      # Set these in the Render dashboard; they are never committed.
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: INITIAL_OFFICER_EMAIL
+        sync: false
+      - key: INITIAL_OFFICER_PASSWORD
+        sync: false
