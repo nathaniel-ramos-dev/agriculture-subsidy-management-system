@@ -9,9 +9,12 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import session from 'express-session';
 import helmet from 'helmet';
+import multer from 'multer';
 import { createServer as createViteServer } from 'vite';
 import {
   getBarangayNames,
+  getCropTypeById,
+  getCropTypes,
   initializeDatabase,
   isKnownBarangay,
   pool,
@@ -20,6 +23,8 @@ import {
 const rootDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const viewsDir = path.join(rootDir, 'views');
 const distDir = path.join(rootDir, 'dist');
+const ocrCacheDir = path.join(rootDir, '.cache', 'tesseract');
+fs.mkdirSync(ocrCacheDir, { recursive: true });
 const PgSessionStore = connectPgSimple(session);
 const sessionSecret = process.env.SESSION_SECRET;
 const isProduction = process.env.NODE_ENV === 'production';
@@ -72,6 +77,176 @@ const isValidDate = (value) => {
 const isValidPassword = (value) =>
   value.length >= 10 && Buffer.byteLength(value, 'utf8') <= 72;
 
+const MAX_ID_BYTES = 5 * 1024 * 1024;
+
+const ID_DOCUMENT_TYPES = [
+  { value: 'philsys_national_id', label: 'Philippine National ID (PhilSys)' },
+  { value: 'drivers_license', label: "Driver's License" },
+  { value: 'passport', label: 'Passport' },
+  { value: 'umid', label: 'UMID' },
+  { value: 'voters_id', label: "Voter's ID / Voter's Certificate" },
+  { value: 'postal_id', label: 'Postal ID' },
+  { value: 'senior_citizen_id', label: 'Senior Citizen ID' },
+  { value: 'pwd_id', label: 'PWD ID' },
+  { value: 'prc_id', label: 'PRC ID' },
+  { value: 'nbi_clearance', label: 'NBI Clearance' },
+  { value: 'police_clearance', label: 'Police Clearance' },
+  { value: 'barangay_id', label: 'Barangay ID' },
+  { value: 'rsbsa_id', label: 'RSBSA Farmer ID' },
+  { value: 'other_government_id', label: 'Other government-issued ID' },
+];
+
+const ID_DOCUMENT_VALUES = new Set(ID_DOCUMENT_TYPES.map((type) => type.value));
+
+const identityHashSecret = process.env.IDENTITY_HASH_SECRET || sessionSecret;
+
+const normalizeIdNumber = (value) =>
+  String(value ?? '')
+    .replace(/[^a-z0-9]/gi, '')
+    .toUpperCase();
+
+const hashIdNumber = (value) =>
+  crypto.createHmac('sha256', identityHashSecret).update(value).digest('hex');
+
+const detectDocumentMime = (buffer) => {
+  if (
+    buffer.length >= 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return 'image/jpeg';
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer
+      .subarray(0, 8)
+      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return 'image/png';
+  }
+  if (buffer.length >= 4 && buffer.subarray(0, 4).toString() === '%PDF') {
+    return 'application/pdf';
+  }
+  return null;
+};
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_ID_BYTES, files: 1, fields: 25 },
+});
+
+const OCR_KEYWORDS = [
+  'PHILIPPINE',
+  'PILIPINAS',
+  'PHILSYS',
+  'PAMBANSANG',
+  'PAGKAKAKILANLAN',
+  'REPUBLIKA',
+  'IDENTIFICATION',
+];
+
+let ocrQueue = Promise.resolve();
+
+function resolveCropNames(values) {
+  const names = [];
+  for (const value of values) {
+    const cropType = getCropTypeById(value);
+    if (!cropType) return null;
+    names.push(cropType.name);
+  }
+  return [...new Set(names)];
+}
+
+function validateIdUpload(req) {
+  const file = (req.files ?? []).find(
+    (item) => item.fieldname === 'id_document',
+  );
+  if (!file?.size) {
+    return {
+      error:
+        'Upload a clear photo or PDF of a valid government-issued ID. The file is required.',
+    };
+  }
+  if (file.size > MAX_ID_BYTES) {
+    return { error: 'The ID file must be 5 MB or smaller.' };
+  }
+  const mimeType = detectDocumentMime(file.buffer);
+  if (!mimeType) {
+    return {
+      error: 'The ID file must be a JPEG, PNG, or PDF.',
+    };
+  }
+  return { file, mimeType };
+}
+
+async function runVerificationOcr(accountId) {
+  const result = await pool.query(
+    `SELECT file_data, mime_type, id_number_last4
+     FROM farmer_verifications WHERE account_id = $1`,
+    [accountId],
+  );
+  const record = result.rows[0];
+  if (!record) return;
+
+  if (!['image/jpeg', 'image/png'].includes(record.mime_type)) {
+    await pool.query(
+      `UPDATE farmer_verifications
+       SET ocr_status = 'skipped', updated_at = NOW()
+       WHERE account_id = $1`,
+      [accountId],
+    );
+    return;
+  }
+
+  try {
+    const { createWorker } = await import('tesseract.js');
+    const worker = await createWorker('eng', 1, {
+      cachePath: ocrCacheDir,
+    });
+    let text = '';
+    let confidence = null;
+    try {
+      const { data } = await worker.recognize(record.file_data);
+      text = String(data.text ?? '');
+      confidence = Number.isFinite(data.confidence) ? data.confidence : null;
+    } finally {
+      await worker.terminate();
+    }
+
+    const normalizedText = text.replace(/[^a-z0-9]/gi, '').toUpperCase();
+    const idMatch = normalizedText.includes(
+      String(record.id_number_last4 ?? '').toUpperCase(),
+    );
+    const keywordMatch = OCR_KEYWORDS.some((keyword) =>
+      normalizedText.includes(keyword),
+    );
+
+    await pool.query(
+      `UPDATE farmer_verifications
+       SET ocr_status = 'done', ocr_text = $2, ocr_confidence = $3,
+           ocr_id_match = $4, ocr_keyword_match = $5, updated_at = NOW()
+       WHERE account_id = $1`,
+      [accountId, text.slice(0, 4000), confidence, idMatch, keywordMatch],
+    );
+  } catch (error) {
+    console.error('ID OCR failed:', error.message);
+    await pool.query(
+      `UPDATE farmer_verifications
+       SET ocr_status = 'failed', updated_at = NOW()
+       WHERE account_id = $1`,
+      [accountId],
+    );
+  }
+}
+
+function queueVerificationOcr(accountId) {
+  ocrQueue = ocrQueue
+    .then(() => runVerificationOcr(accountId))
+    .catch((error) => console.error('OCR queue failed:', error.message));
+  return ocrQueue;
+}
+
 function flash(req, type, message) {
   req.session.flash = { type, message };
 }
@@ -84,7 +259,9 @@ function redirectWithMessage(req, res, path, type, message) {
 function requireRole(role) {
   return (req, res, next) => {
     if (!req.session.user) {
-      return res.redirect('/login');
+      return res.redirect(
+        role === 'officer' ? '/officer/auth/login' : '/farmer/auth/login',
+      );
     }
 
     if (req.session.user.role !== role) {
@@ -294,6 +471,31 @@ export async function createApp() {
     delete req.session.flash;
     next();
   });
+  // Multipart forms (ID uploads) must be parsed before the CSRF middleware
+  // can read the hidden token from req.body.
+  app.use((req, res, next) => {
+    if (!req.is('multipart/form-data')) return next();
+    upload.any()(req, res, (error) => {
+      if (!error) return next();
+      if (error instanceof multer.MulterError) {
+        if (error.code === 'LIMIT_FILE_SIZE') {
+          return renderError(
+            res,
+            413,
+            'File too large',
+            'The ID file must be 5 MB or smaller.',
+          );
+        }
+        return renderError(
+          res,
+          400,
+          'Upload problem',
+          'Upload exactly one ID file and try again.',
+        );
+      }
+      return next(error);
+    });
+  });
   app.use(csrfProtection);
 
   let vite;
@@ -352,8 +554,15 @@ export async function createApp() {
     legacyHeaders: false,
   });
 
-  app.get('/farmer/auth/register', (_req, res) =>
-    res.render('farmer/auth/register', { title: 'Farmer Registration' }),
+  app.get(
+    '/farmer/auth/register',
+    asyncRoute(async (_req, res) =>
+      res.render('farmer/auth/register', {
+        title: 'Farmer Registration',
+        cropTypes: getCropTypes(),
+        documentTypes: ID_DOCUMENT_TYPES,
+      }),
+    ),
   );
   app.post(
     '/farmer/auth/register',
@@ -367,7 +576,12 @@ export async function createApp() {
       const contactNumber = String(req.body.contact_number ?? '').trim();
       const barangay = String(req.body.barangay ?? '').trim();
       const farmSize = parseNonNegativeNumber(req.body.farm_size_hectares);
-      const crops = parseList(req.body.crops);
+      const cropTypeIds = asList(req.body.crop_type_ids);
+      const crops = resolveCropNames(cropTypeIds);
+      const documentType = String(req.body.document_type ?? '').trim();
+      const idNumber = normalizeIdNumber(req.body.id_number);
+      const consent = req.body.consent === 'yes';
+      const idUpload = validateIdUpload(req);
 
       if (
         fullName.length < 2 ||
@@ -378,6 +592,7 @@ export async function createApp() {
         contactNumber.length > 32 ||
         !isValidBarangaySelection(barangay) ||
         farmSize === null ||
+        !crops ||
         crops.length === 0
       ) {
         return redirectWithMessage(
@@ -386,6 +601,38 @@ export async function createApp() {
           '/farmer/auth/register',
           'error',
           'Enter a valid name, email, password (at least 10 characters), contact number, farm size, and at least one crop. Choose your barangay from the list.',
+        );
+      }
+
+      if (
+        !ID_DOCUMENT_VALUES.has(documentType) ||
+        idNumber.length < 4 ||
+        idNumber.length > 40 ||
+        !consent ||
+        idUpload.error
+      ) {
+        return redirectWithMessage(
+          req,
+          res,
+          '/farmer/auth/register',
+          'error',
+          idUpload.error ??
+            'Choose a valid ID type, enter the ID number, and confirm that the ID belongs to you.',
+        );
+      }
+
+      const idNumberHash = hashIdNumber(idNumber);
+      const duplicateId = await pool.query(
+        'SELECT 1 FROM farmer_verifications WHERE id_number_hash = $1',
+        [idNumberHash],
+      );
+      if (duplicateId.rowCount) {
+        return redirectWithMessage(
+          req,
+          res,
+          '/farmer/auth/register',
+          'error',
+          'This ID is already registered. If this is your ID, contact your Municipal Agriculture Office.',
         );
       }
 
@@ -411,7 +658,25 @@ export async function createApp() {
             crops,
           ],
         );
+        await client.query(
+          `INSERT INTO farmer_verifications
+            (account_id, document_type, id_number_hash, id_number_last4,
+             original_name, mime_type, size_bytes, file_data, consent_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+          [
+            account.rows[0].id,
+            documentType,
+            idNumberHash,
+            idNumber.slice(-4),
+            idUpload.file.originalname.slice(0, 200),
+            idUpload.mimeType,
+            idUpload.file.size,
+            idUpload.file.buffer,
+          ],
+        );
         await client.query('COMMIT');
+
+        queueVerificationOcr(account.rows[0].id);
 
         await new Promise((resolve, reject) =>
           req.session.regenerate((error) =>
@@ -425,11 +690,24 @@ export async function createApp() {
           res,
           '/farmer/dashboard',
           'success',
-          'Your farmer account is ready.',
+          'Your farmer account is ready. Your ID is awaiting verification.',
         );
       } catch (error) {
         await client.query('ROLLBACK');
         if (error.code === '23505') {
+          if (
+            String(error.constraint ?? '').includes(
+              'farmer_verifications_id_hash',
+            )
+          ) {
+            return redirectWithMessage(
+              req,
+              res,
+              '/farmer/auth/register',
+              'error',
+              'This ID is already registered. If this is your ID, contact your Municipal Agriculture Office.',
+            );
+          }
           return redirectWithMessage(
             req,
             res,
@@ -514,21 +792,27 @@ export async function createApp() {
     }),
   );
 
-  // One canonical sign-in URL for both roles: the role is read from the
-  // account after authentication, so officers do not need their own form.
-  const renderLogin = (_req, res) =>
-    res.render('farmer/auth/login', { title: 'Sign In' });
+  // The shared /login URL only asks which portal to enter. The actual sign-in
+  // forms are role-specific, so farmers and officers never share a form.
+  const renderRoleChooser = (_req, res) =>
+    res.render('auth/choose-role', { title: 'Sign In' });
 
-  app.get('/login', renderLogin);
-  // Older/bookmarked paths for the same form.
-  app.get('/farmer/auth/login', (_req, res) => res.redirect(302, '/login'));
-  app.get('/officer/auth/login', (_req, res) => res.redirect(302, '/login'));
+  const loginPathFor = (role) =>
+    role === 'officer' ? '/officer/auth/login' : '/farmer/auth/login';
 
-  const submitLogin = asyncRoute(async (req, res) => {
-    const email = String(req.body.email ?? '')
-      .trim()
-      .toLowerCase();
-    const password = String(req.body.password ?? '');
+  const renderLogin = (role) => (_req, res) =>
+    res.render(
+      role === 'officer' ? 'officer/auth/login' : 'farmer/auth/login',
+      {
+        title: role === 'officer' ? 'Officer Sign In' : 'Farmer Sign In',
+      },
+    );
+
+  app.get('/login', renderRoleChooser);
+  app.get('/farmer/auth/login', renderLogin('farmer'));
+  app.get('/officer/auth/login', renderLogin('officer'));
+
+  const findMatchingAccount = async (email, password) => {
     const result = await pool.query(
       'SELECT id, role, email, password_hash FROM accounts WHERE email = $1',
       [email],
@@ -538,36 +822,58 @@ export async function createApp() {
       account && isValidPassword(password)
         ? await bcrypt.compare(password, account.password_hash)
         : await bcrypt.compare(password, dummyPasswordHash);
+    return account && passwordMatches ? account : null;
+  };
 
-    if (!account || !passwordMatches) {
-      return redirectWithMessage(
-        req,
-        res,
-        '/login',
-        'error',
-        'Email or password is incorrect.',
+  const submitLogin = (expectedRole) =>
+    asyncRoute(async (req, res) => {
+      const email = String(req.body.email ?? '')
+        .trim()
+        .toLowerCase();
+      const password = String(req.body.password ?? '');
+      const account = await findMatchingAccount(email, password);
+
+      if (!account) {
+        return redirectWithMessage(
+          req,
+          res,
+          expectedRole ? loginPathFor(expectedRole) : '/login',
+          'error',
+          'Email or password is incorrect.',
+        );
+      }
+
+      if (expectedRole && account.role !== expectedRole) {
+        return redirectWithMessage(
+          req,
+          res,
+          loginPathFor(expectedRole),
+          'error',
+          account.role === 'officer'
+            ? 'That email belongs to an agriculture officer account. Use the officer sign-in page.'
+            : 'That email belongs to a farmer account. Use the farmer sign-in page.',
+        );
+      }
+
+      await new Promise((resolve, reject) =>
+        req.session.regenerate((error) => (error ? reject(error) : resolve())),
       );
-    }
+      req.session.user = {
+        id: account.id,
+        role: account.role,
+        email: account.email,
+      };
+      req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+      return res.redirect(
+        account.role === 'officer' ? '/officer/dashboard' : '/farmer/dashboard',
+      );
+    });
 
-    await new Promise((resolve, reject) =>
-      req.session.regenerate((error) => (error ? reject(error) : resolve())),
-    );
-    req.session.user = {
-      id: account.id,
-      role: account.role,
-      email: account.email,
-    };
-    req.session.csrfToken = crypto.randomBytes(32).toString('hex');
-    return res.redirect(
-      account.role === 'officer' ? '/officer/dashboard' : '/farmer/dashboard',
-    );
-  });
-
-  app.post('/login', authLimiter, submitLogin);
-  // The previous URLs still accept submissions so a tab left open across the
-  // deploy keeps working instead of failing on a missing route.
-  app.post('/farmer/auth/login', authLimiter, submitLogin);
-  app.post('/officer/auth/login', authLimiter, submitLogin);
+  app.post('/farmer/auth/login', authLimiter, submitLogin('farmer'));
+  app.post('/officer/auth/login', authLimiter, submitLogin('officer'));
+  // Legacy shared endpoint: keeps tabs opened before the deploy working.
+  // It authenticates any role, then redirects by the account's role.
+  app.post('/login', authLimiter, submitLogin(null));
   app.post('/auth/logout', requireRole('farmer'), (req, res, next) => {
     req.session.destroy((error) => {
       if (error) return next(error);
@@ -710,6 +1016,12 @@ export async function createApp() {
          WHERE a.farmer_id = $1 ORDER BY a.applied_at DESC`,
         [req.session.user.id],
       );
+      const verificationResult = await pool.query(
+        `SELECT status, rejection_reason, ocr_status, ocr_id_match,
+                ocr_keyword_match
+         FROM farmer_verifications WHERE account_id = $1`,
+        [req.session.user.id],
+      );
       const programs = programsResult.rows.map((program) => ({
         ...program,
         eligibility: getApplicationEligibility(profile, program),
@@ -720,6 +1032,7 @@ export async function createApp() {
         profile,
         programs,
         applications: applicationsResult.rows,
+        verification: verificationResult.rows[0] ?? null,
       });
     }),
   );
@@ -741,9 +1054,21 @@ export async function createApp() {
         );
       }
 
+      const verificationResult = await pool.query(
+        `SELECT status, document_type, id_number_last4, original_name,
+                mime_type, size_bytes, ocr_status, ocr_confidence,
+                ocr_id_match, ocr_keyword_match, rejection_reason,
+                created_at, updated_at
+         FROM farmer_verifications WHERE account_id = $1`,
+        [req.session.user.id],
+      );
+
       res.render('farmer/profile/profile', {
         title: 'My Profile',
         profile,
+        cropTypes: getCropTypes(),
+        documentTypes: ID_DOCUMENT_TYPES,
+        verification: verificationResult.rows[0] ?? null,
       });
     }),
   );
@@ -755,7 +1080,8 @@ export async function createApp() {
       const contactNumber = String(req.body.contact_number ?? '').trim();
       const barangay = String(req.body.barangay ?? '').trim();
       const farmSize = parseNonNegativeNumber(req.body.farm_size_hectares);
-      const crops = parseList(req.body.crops);
+      const cropTypeIds = asList(req.body.crop_type_ids);
+      const crops = resolveCropNames(cropTypeIds);
 
       const currentProfile = await pool.query(
         'SELECT barangay FROM farmer_profiles WHERE account_id = $1',
@@ -767,6 +1093,7 @@ export async function createApp() {
         !contactNumber ||
         !isValidBarangaySelection(barangay, currentProfile.rows[0]?.barangay) ||
         farmSize === null ||
+        !crops ||
         !crops.length
       ) {
         return redirectWithMessage(
@@ -774,7 +1101,7 @@ export async function createApp() {
           res,
           '/farmer/profile',
           'error',
-          'Complete all profile fields and include at least one crop. Choose your barangay from the list.',
+          'Complete all profile fields and choose at least one crop from the list.',
         );
       }
 
@@ -801,11 +1128,128 @@ export async function createApp() {
       );
     }),
   );
+
+  app.post(
+    '/farmer/verification/document',
+    requireRole('farmer'),
+    authLimiter,
+    asyncRoute(async (req, res) => {
+      const documentType = String(req.body.document_type ?? '').trim();
+      const idNumber = normalizeIdNumber(req.body.id_number);
+      const consent = req.body.consent === 'yes';
+      const idUpload = validateIdUpload(req);
+
+      if (
+        !ID_DOCUMENT_VALUES.has(documentType) ||
+        idNumber.length < 4 ||
+        idNumber.length > 40 ||
+        !consent ||
+        idUpload.error
+      ) {
+        return redirectWithMessage(
+          req,
+          res,
+          '/farmer/profile',
+          'error',
+          idUpload.error ??
+            'Choose a valid ID type, enter the ID number, and confirm that the ID belongs to you.',
+        );
+      }
+
+      const idNumberHash = hashIdNumber(idNumber);
+      const duplicateId = await pool.query(
+        `SELECT 1 FROM farmer_verifications
+         WHERE id_number_hash = $1 AND account_id <> $2`,
+        [idNumberHash, req.session.user.id],
+      );
+      if (duplicateId.rowCount) {
+        return redirectWithMessage(
+          req,
+          res,
+          '/farmer/profile',
+          'error',
+          'This ID is already registered to another account. Contact your Municipal Agriculture Office.',
+        );
+      }
+
+      try {
+        await pool.query(
+          `INSERT INTO farmer_verifications
+            (account_id, document_type, id_number_hash, id_number_last4,
+             original_name, mime_type, size_bytes, file_data, consent_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+           ON CONFLICT (account_id) DO UPDATE SET
+             document_type = EXCLUDED.document_type,
+             id_number_hash = EXCLUDED.id_number_hash,
+             id_number_last4 = EXCLUDED.id_number_last4,
+             original_name = EXCLUDED.original_name,
+             mime_type = EXCLUDED.mime_type,
+             size_bytes = EXCLUDED.size_bytes,
+             file_data = EXCLUDED.file_data,
+             status = 'pending',
+             ocr_status = 'pending',
+             ocr_text = '',
+             ocr_confidence = NULL,
+             ocr_id_match = NULL,
+             ocr_keyword_match = NULL,
+             reviewed_by = NULL,
+             reviewed_at = NULL,
+             rejection_reason = '',
+             consent_at = NOW(),
+             updated_at = NOW()`,
+          [
+            req.session.user.id,
+            documentType,
+            idNumberHash,
+            idNumber.slice(-4),
+            idUpload.file.originalname.slice(0, 200),
+            idUpload.mimeType,
+            idUpload.file.size,
+            idUpload.file.buffer,
+          ],
+        );
+      } catch (error) {
+        if (error.code === '23505') {
+          return redirectWithMessage(
+            req,
+            res,
+            '/farmer/profile',
+            'error',
+            'This ID is already registered to another account. Contact your Municipal Agriculture Office.',
+          );
+        }
+        throw error;
+      }
+
+      queueVerificationOcr(req.session.user.id);
+      redirectWithMessage(
+        req,
+        res,
+        '/farmer/profile',
+        'success',
+        'Your ID was submitted for verification.',
+      );
+    }),
+  );
   app.post(
     '/farmer/applications',
     requireRole('farmer'),
     asyncRoute(async (req, res) => {
       const programId = String(req.body.program_id ?? '');
+      const verification = await pool.query(
+        'SELECT status FROM farmer_verifications WHERE account_id = $1',
+        [req.session.user.id],
+      );
+      if (verification.rows[0] && verification.rows[0].status !== 'approved') {
+        return redirectWithMessage(
+          req,
+          res,
+          '/farmer/dashboard#programs',
+          'error',
+          'Your ID must be verified before you can apply for a program. Check My profile for the status.',
+        );
+      }
+
       const client = await beginTransaction();
       try {
         const programResult = await client.query(
@@ -893,6 +1337,7 @@ export async function createApp() {
         pending,
         farmerCount,
         openProgramCount,
+        verificationCount,
         lowStock,
         recentApplications,
       ] = await Promise.all([
@@ -904,6 +1349,9 @@ export async function createApp() {
         ),
         pool.query(
           "SELECT COUNT(*)::integer AS count FROM subsidy_programs WHERE status = 'active' AND application_deadline >= CURRENT_DATE",
+        ),
+        pool.query(
+          "SELECT COUNT(*)::integer AS count FROM farmer_verifications WHERE status = 'pending'",
         ),
         pool.query(
           'SELECT * FROM stock_items WHERE quantity_on_hand <= low_stock_threshold ORDER BY item_name',
@@ -922,10 +1370,160 @@ export async function createApp() {
           pending: pending.rows[0].count,
           farmers: farmerCount.rows[0].count,
           programs: openProgramCount.rows[0].count,
+          verifications: verificationCount.rows[0].count,
         },
         lowStock: lowStock.rows,
         applications: recentApplications.rows,
       });
+    }),
+  );
+
+  app.get(
+    '/officer/verifications',
+    requireRole('officer'),
+    asyncRoute(async (req, res) => {
+      const status = ['pending', 'approved', 'rejected'].includes(
+        req.query.status,
+      )
+        ? req.query.status
+        : 'pending';
+      const result = await pool.query(
+        `SELECT v.account_id, v.status, v.document_type, v.id_number_last4,
+                v.ocr_status, v.ocr_id_match, v.ocr_keyword_match, v.created_at,
+                f.full_name, f.barangay, f.contact_number, a.email
+         FROM farmer_verifications v
+         JOIN farmer_profiles f ON f.account_id = v.account_id
+         JOIN accounts a ON a.id = v.account_id
+         WHERE v.status = $1
+         ORDER BY v.created_at DESC
+         LIMIT 500`,
+        [status],
+      );
+      res.render('officer/verifications', {
+        title: 'ID Verifications',
+        verifications: result.rows,
+        selectedStatus: status,
+        documentTypes: ID_DOCUMENT_TYPES,
+      });
+    }),
+  );
+  app.get(
+    '/officer/verifications/:accountId',
+    requireRole('officer'),
+    asyncRoute(async (req, res) => {
+      const result = await pool.query(
+        `SELECT v.account_id, v.document_type, v.id_number_last4,
+                v.original_name, v.mime_type, v.size_bytes, v.status,
+                v.ocr_status, v.ocr_text, v.ocr_confidence, v.ocr_id_match,
+                v.ocr_keyword_match, v.rejection_reason, v.created_at,
+                v.reviewed_at, f.full_name, f.contact_number, f.barangay,
+                f.farm_size_hectares, f.crops, a.email,
+                reviewer.email AS reviewed_by_email
+         FROM farmer_verifications v
+         JOIN farmer_profiles f ON f.account_id = v.account_id
+         JOIN accounts a ON a.id = v.account_id
+         LEFT JOIN accounts reviewer ON reviewer.id = v.reviewed_by
+         WHERE v.account_id = $1`,
+        [req.params.accountId],
+      );
+      const verification = result.rows[0];
+      if (!verification) {
+        return renderError(
+          res,
+          404,
+          'Verification not found',
+          'This ID verification record does not exist.',
+        );
+      }
+      res.render('officer/verification', {
+        title: 'Verify Farmer ID',
+        verification,
+        documentTypes: ID_DOCUMENT_TYPES,
+      });
+    }),
+  );
+  app.get(
+    '/officer/verifications/:accountId/document',
+    requireRole('officer'),
+    asyncRoute(async (req, res) => {
+      const result = await pool.query(
+        `SELECT mime_type, file_data, original_name
+         FROM farmer_verifications WHERE account_id = $1`,
+        [req.params.accountId],
+      );
+      const document = result.rows[0];
+      if (!document) {
+        return renderError(
+          res,
+          404,
+          'Document not found',
+          'This ID document does not exist.',
+        );
+      }
+      const extension =
+        document.mime_type === 'application/pdf'
+          ? 'pdf'
+          : document.mime_type === 'image/png'
+            ? 'png'
+            : 'jpg';
+      res.set({
+        'Content-Type': document.mime_type,
+        'Content-Disposition': `inline; filename="farmer-id-${req.params.accountId}.${extension}"`,
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.send(document.file_data);
+    }),
+  );
+  app.post(
+    '/officer/verifications/:accountId/decision',
+    requireRole('officer'),
+    asyncRoute(async (req, res) => {
+      const decision = req.body.decision;
+      const reason = String(req.body.reason ?? '').trim();
+      if (
+        !['approved', 'rejected'].includes(decision) ||
+        (decision === 'rejected' && !reason)
+      ) {
+        return redirectWithMessage(
+          req,
+          res,
+          `/officer/verifications/${req.params.accountId}`,
+          'error',
+          'Choose approve or reject. A reason is required when rejecting.',
+        );
+      }
+
+      const result = await pool.query(
+        `UPDATE farmer_verifications
+         SET status = $2, reviewed_by = $3, reviewed_at = NOW(),
+             rejection_reason = $4, updated_at = NOW()
+         WHERE account_id = $1
+         RETURNING account_id`,
+        [
+          req.params.accountId,
+          decision,
+          req.session.user.id,
+          decision === 'rejected' ? reason : '',
+        ],
+      );
+      if (!result.rowCount) {
+        return renderError(
+          res,
+          404,
+          'Verification not found',
+          'This ID verification record does not exist.',
+        );
+      }
+      redirectWithMessage(
+        req,
+        res,
+        `/officer/verifications/${req.params.accountId}`,
+        'success',
+        decision === 'approved'
+          ? 'Farmer ID approved. The farmer can now apply for programs.'
+          : 'Farmer ID rejected. The farmer can upload a new ID.',
+      );
     }),
   );
 
@@ -962,8 +1560,11 @@ export async function createApp() {
     asyncRoute(async (req, res) => {
       const search = String(req.query.q ?? '').trim();
       const farmers = await pool.query(
-        `SELECT a.id AS account_id, a.email, f.*
-         FROM accounts a JOIN farmer_profiles f ON f.account_id = a.id
+        `SELECT a.id AS account_id, a.email, f.*,
+                v.status AS verification_status
+         FROM accounts a
+         JOIN farmer_profiles f ON f.account_id = a.id
+         LEFT JOIN farmer_verifications v ON v.account_id = a.id
          WHERE a.role = 'farmer'
            AND ($1 = '' OR f.full_name ILIKE $2 OR f.barangay ILIKE $2
                 OR f.contact_number ILIKE $2 OR a.email ILIKE $2)
@@ -973,6 +1574,7 @@ export async function createApp() {
       res.render('officer/farmers', {
         title: 'Farmer Directory',
         farmers: farmers.rows,
+        cropTypes: getCropTypes(),
         search,
       });
     }),
@@ -982,7 +1584,8 @@ export async function createApp() {
     requireRole('officer'),
     asyncRoute(async (req, res) => {
       const farmSize = parseNonNegativeNumber(req.body.farm_size_hectares);
-      const crops = parseList(req.body.crops);
+      const cropTypeIds = asList(req.body.crop_type_ids);
+      const crops = resolveCropNames(cropTypeIds);
       const fullName = String(req.body.full_name ?? '').trim();
       const contactNumber = String(req.body.contact_number ?? '').trim();
       const barangay = String(req.body.barangay ?? '').trim();
@@ -995,6 +1598,7 @@ export async function createApp() {
         !contactNumber ||
         !isValidBarangaySelection(barangay, currentProfile.rows[0]?.barangay) ||
         farmSize === null ||
+        !crops ||
         !crops.length
       ) {
         return redirectWithMessage(
@@ -1002,7 +1606,7 @@ export async function createApp() {
           res,
           '/officer/farmers',
           'error',
-          'Complete all farmer profile fields and choose a barangay from the list.',
+          'Complete all farmer profile fields and choose at least one crop from the list.',
         );
       }
       await pool.query(
@@ -1164,6 +1768,7 @@ export async function createApp() {
         title: 'Subsidy Programs',
         programs: programs.rows,
         stockItems: stockItems.rows,
+        cropTypes: getCropTypes(),
       });
     }),
   );
@@ -1180,7 +1785,7 @@ export async function createApp() {
       const minFarm = parseNonNegativeNumber(req.body.min_farm_hectares);
       const maxFarm = parseNonNegativeNumber(req.body.max_farm_hectares);
       const barangays = asList(req.body.covered_barangays);
-      const crops = parseList(req.body.qualified_crops);
+      const crops = resolveCropNames(asList(req.body.qualified_crop_ids));
       if (
         !name ||
         !stockItemId ||
@@ -1190,7 +1795,8 @@ export async function createApp() {
         !isValidDate(deadline) ||
         minFarm === null ||
         maxFarm === null ||
-        maxFarm < minFarm
+        maxFarm < minFarm ||
+        !crops
       ) {
         return redirectWithMessage(
           req,
@@ -1240,6 +1846,7 @@ export async function createApp() {
       const name = String(req.body.name ?? '').trim();
       const deadline = String(req.body.application_deadline ?? '');
       const stockItemId = String(req.body.stock_item_id ?? '');
+      const crops = resolveCropNames(asList(req.body.qualified_crop_ids));
       if (
         !name ||
         !stockItemId ||
@@ -1249,7 +1856,8 @@ export async function createApp() {
         minFarm === null ||
         maxFarm === null ||
         maxFarm < minFarm ||
-        !isValidDate(deadline)
+        !isValidDate(deadline) ||
+        !crops
       ) {
         return redirectWithMessage(
           req,
@@ -1323,7 +1931,7 @@ export async function createApp() {
             slots,
             deadline,
             asList(req.body.covered_barangays),
-            parseList(req.body.qualified_crops),
+            crops,
             minFarm,
             maxFarm,
           ],
@@ -1392,11 +2000,13 @@ export async function createApp() {
                 a.qualified_crops_snapshot AS qualified_crops,
                 a.min_farm_hectares_snapshot AS min_farm_hectares,
                 a.max_farm_hectares_snapshot AS max_farm_hectares,
-                s.item_name, s.item_unit
+                s.item_name, s.item_unit,
+                v.status AS verification_status
          FROM subsidy_applications a
          JOIN farmer_profiles f ON f.account_id = a.farmer_id
          JOIN subsidy_programs p ON p.id = a.program_id
          JOIN stock_items s ON s.id = a.stock_item_id
+         LEFT JOIN farmer_verifications v ON v.account_id = a.farmer_id
          WHERE a.id = $1`,
         [req.params.id],
       );
@@ -1467,10 +2077,11 @@ export async function createApp() {
           : null;
       const result = await pool.query(
         `UPDATE subsidy_applications
-         SET status = $2, officer_remarks = $3, reference_code = $4, reviewed_at = NOW()
+         SET status = $2, officer_remarks = $3, reference_code = $4,
+             reviewed_at = NOW(), reviewed_by = $5
          WHERE id = $1 AND status = 'pending'
          RETURNING id`,
-        [req.params.id, decision, reason, referenceCode],
+        [req.params.id, decision, reason, referenceCode, req.session.user.id],
       );
       if (!result.rowCount) {
         return redirectWithMessage(
@@ -1886,9 +2497,124 @@ export async function createApp() {
     requireRole('officer'),
     asyncRoute(async (req, res) => {
       const barangay = String(req.query.barangay ?? '').trim();
-      const [barangays, programs, crops] = await Promise.all([
+      const programId = String(req.query.program ?? '').trim();
+      const itemId = String(req.query.item ?? '').trim();
+      const status = ['pending', 'approved', 'rejected', 'released'].includes(
+        req.query.status,
+      )
+        ? req.query.status
+        : '';
+      const from = String(req.query.from ?? '').trim();
+      const to = String(req.query.to ?? '').trim();
+
+      if ((from && !isValidDate(from)) || (to && !isValidDate(to))) {
+        return redirectWithMessage(
+          req,
+          res,
+          '/officer/reports',
+          'error',
+          'Enter a valid date in both date fields.',
+        );
+      }
+      if (from && to && from > to) {
+        return redirectWithMessage(
+          req,
+          res,
+          '/officer/reports',
+          'error',
+          'The start date must be on or before the end date.',
+        );
+      }
+
+      // Released rows use the release date; everything else falls back to the
+      // application date, so one date range works for every status.
+      const activityDate = 'COALESCE(a.released_at, a.applied_at)';
+      const logParams = [barangay, programId, itemId, status, from, to];
+      const reportParams = [barangay, programId, itemId, from, to];
+
+      const [
+        barangays,
+        programOptions,
+        itemOptions,
+        farmerLog,
+        stock,
+        statusBreakdown,
+        programTotals,
+        cropTotals,
+      ] = await Promise.all([
         pool.query(
           `SELECT DISTINCT barangay FROM farmer_profiles ORDER BY barangay`,
+        ),
+        pool.query('SELECT id, name FROM subsidy_programs ORDER BY name'),
+        pool.query('SELECT id, item_name FROM stock_items ORDER BY item_name'),
+        pool.query(
+          `SELECT a.id, a.status, a.quantity_to_release, a.reference_code,
+                  a.officer_remarks, a.applied_at, a.reviewed_at, a.released_at,
+                  f.full_name, f.barangay, f.contact_number,
+                  p.name AS program_name, s.item_name, s.item_unit,
+                  reviewer.email AS reviewed_by_email,
+                  releaser.email AS released_by_email
+           FROM subsidy_applications a
+           JOIN farmer_profiles f ON f.account_id = a.farmer_id
+           JOIN subsidy_programs p ON p.id = a.program_id
+           JOIN stock_items s ON s.id = a.stock_item_id
+           LEFT JOIN accounts reviewer ON reviewer.id = a.reviewed_by
+           LEFT JOIN LATERAL (
+             SELECT m.recorded_by
+             FROM stock_movements m
+             WHERE m.application_id = a.id AND m.movement_type = 'release'
+             ORDER BY m.recorded_at DESC
+             LIMIT 1
+           ) release_movement ON TRUE
+           LEFT JOIN accounts releaser ON releaser.id = release_movement.recorded_by
+           WHERE ($1 = '' OR f.barangay = $1)
+             AND ($2 = '' OR a.program_id = NULLIF($2, '')::uuid)
+             AND ($3 = '' OR a.stock_item_id = NULLIF($3, '')::uuid)
+             AND ($4 = '' OR a.status = $4)
+             AND ($5 = '' OR ${activityDate} >= $5::date)
+             AND ($6 = '' OR ${activityDate} < ($6::date + INTERVAL '1 day'))
+           ORDER BY CASE WHEN a.status = 'released' THEN 0 ELSE 1 END,
+                    ${activityDate} DESC, f.full_name
+           LIMIT 1000`,
+          logParams,
+        ),
+        pool.query(
+          `SELECT s.id, s.item_name, s.item_unit, s.quantity_on_hand,
+                  s.low_stock_threshold,
+                  (s.quantity_on_hand <= s.low_stock_threshold) AS low_stock,
+                  COALESCE(agg.released_quantity, 0) AS released_quantity,
+                  COALESCE(agg.awaiting_quantity, 0) AS awaiting_quantity,
+                  COALESCE(agg.pending_quantity, 0) AS pending_quantity
+           FROM stock_items s
+           LEFT JOIN (
+             SELECT a.stock_item_id,
+                    SUM(a.quantity_to_release) FILTER (WHERE a.status = 'released') AS released_quantity,
+                    SUM(a.quantity_to_release) FILTER (WHERE a.status = 'approved') AS awaiting_quantity,
+                    SUM(a.quantity_to_release) FILTER (WHERE a.status = 'pending') AS pending_quantity
+             FROM subsidy_applications a
+             JOIN farmer_profiles f ON f.account_id = a.farmer_id
+             WHERE ($1 = '' OR f.barangay = $1)
+               AND ($2 = '' OR a.program_id = NULLIF($2, '')::uuid)
+               AND ($4 = '' OR ${activityDate} >= $4::date)
+               AND ($5 = '' OR ${activityDate} < ($5::date + INTERVAL '1 day'))
+             GROUP BY a.stock_item_id
+           ) agg ON agg.stock_item_id = s.id
+           WHERE ($3 = '' OR s.id = NULLIF($3, '')::uuid)
+           ORDER BY s.item_name`,
+          reportParams,
+        ),
+        pool.query(
+          `SELECT a.status, COUNT(*)::integer AS applications,
+                  COUNT(DISTINCT a.farmer_id)::integer AS farmers
+           FROM subsidy_applications a
+           JOIN farmer_profiles f ON f.account_id = a.farmer_id
+           WHERE ($1 = '' OR f.barangay = $1)
+             AND ($2 = '' OR a.program_id = NULLIF($2, '')::uuid)
+             AND ($3 = '' OR a.stock_item_id = NULLIF($3, '')::uuid)
+             AND ($4 = '' OR ${activityDate} >= $4::date)
+             AND ($5 = '' OR ${activityDate} < ($5::date + INTERVAL '1 day'))
+           GROUP BY a.status`,
+          reportParams,
         ),
         pool.query(
           `SELECT p.name AS program_name, f.barangay, s.item_name, s.item_unit,
@@ -1898,13 +2624,18 @@ export async function createApp() {
            JOIN subsidy_programs p ON p.id = a.program_id
            JOIN stock_items s ON s.id = a.stock_item_id
            JOIN farmer_profiles f ON f.account_id = a.farmer_id
-           WHERE a.status = 'released' AND ($1 = '' OR f.barangay = $1)
+           WHERE a.status = 'released'
+             AND ($1 = '' OR f.barangay = $1)
+             AND ($2 = '' OR a.program_id = NULLIF($2, '')::uuid)
+             AND ($3 = '' OR a.stock_item_id = NULLIF($3, '')::uuid)
+             AND ($4 = '' OR a.released_at >= $4::date)
+             AND ($5 = '' OR a.released_at < ($5::date + INTERVAL '1 day'))
            GROUP BY p.id, p.name, f.barangay, s.item_name, s.item_unit
            ORDER BY p.name, f.barangay`,
-          [barangay],
+          reportParams,
         ),
         pool.query(
-          `SELECT crop, s.item_name, s.item_unit,
+          `SELECT INITCAP(BTRIM(crop)) AS crop, s.item_name, s.item_unit,
                   SUM(a.quantity_to_release)::numeric AS quantity_distributed,
                   COUNT(DISTINCT a.id)::integer AS farmer_count
            FROM subsidy_applications a
@@ -1912,18 +2643,56 @@ export async function createApp() {
            JOIN stock_items s ON s.id = a.stock_item_id
            JOIN farmer_profiles f ON f.account_id = a.farmer_id
            CROSS JOIN LATERAL unnest(f.crops) AS crops(crop)
-           WHERE a.status = 'released' AND ($1 = '' OR f.barangay = $1)
-           GROUP BY crop, s.item_name, s.item_unit
+           WHERE a.status = 'released'
+             AND BTRIM(crop) <> ''
+             AND ($1 = '' OR f.barangay = $1)
+             AND ($2 = '' OR a.program_id = NULLIF($2, '')::uuid)
+             AND ($3 = '' OR a.stock_item_id = NULLIF($3, '')::uuid)
+             AND ($4 = '' OR a.released_at >= $4::date)
+             AND ($5 = '' OR a.released_at < ($5::date + INTERVAL '1 day'))
+           GROUP BY INITCAP(BTRIM(crop)), s.item_name, s.item_unit
            ORDER BY crop, s.item_name`,
-          [barangay],
+          reportParams,
         ),
       ]);
+
+      const statusTotals = {
+        pending: { applications: 0, farmers: 0 },
+        approved: { applications: 0, farmers: 0 },
+        rejected: { applications: 0, farmers: 0 },
+        released: { applications: 0, farmers: 0 },
+      };
+      for (const row of statusBreakdown.rows) {
+        statusTotals[row.status] = {
+          applications: row.applications,
+          farmers: row.farmers,
+        };
+      }
+
+      const selectedProgram = programOptions.rows.find(
+        (program) => program.id === programId,
+      );
+      const selectedItem = itemOptions.rows.find((item) => item.id === itemId);
+
       res.render('officer/reports', {
-        title: 'Distribution Reports',
+        title: 'Distribution & Stock Report',
         barangays: barangays.rows.map((row) => row.barangay),
-        programs: programs.rows,
-        crops: crops.rows,
+        programOptions: programOptions.rows,
+        itemOptions: itemOptions.rows,
+        farmerLog: farmerLog.rows,
+        stockRows: stock.rows,
+        statusTotals,
+        programs: programTotals.rows,
+        crops: cropTotals.rows,
         selectedBarangay: barangay,
+        selectedProgramId: programId,
+        selectedProgramName: selectedProgram?.name ?? '',
+        selectedItemId: itemId,
+        selectedItemName: selectedItem?.item_name ?? '',
+        selectedStatus: status,
+        from,
+        to,
+        lowStockCount: stock.rows.filter((row) => row.low_stock).length,
       });
     }),
   );

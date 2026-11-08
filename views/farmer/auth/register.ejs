@@ -13,10 +13,12 @@
       <li>&bull; A contact number</li>
       <li>&bull; Your barangay</li>
       <li>&bull; The size of your farm</li>
+      <li>&bull; A valid government-issued ID</li>
+      <li>&bull; The ID number on that document</li>
     </ul>
   </div>
 
-  <form class="mt-6 grid gap-5 rounded-2xl border border-green-200 bg-white p-5 shadow-sm sm:grid-cols-2 sm:p-6" method="post" action="/farmer/auth/register">
+  <form class="mt-6 grid gap-5 rounded-2xl border border-green-200 bg-white p-5 shadow-sm sm:grid-cols-2 sm:p-6" method="post" action="/farmer/auth/register" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
     <div class="grid gap-1 sm:col-span-2">
@@ -57,10 +59,53 @@
       </div>
     </div>
 
-    <div class="grid gap-1 sm:col-span-2">
-      <label class="font-semibold" for="crops">Crops you grow</label>
-      <p class="text-sm text-gray-600" id="crops-help">Separate each crop with a comma. Example: Rice, corn</p>
-      <input class="min-h-12 w-full rounded-xl border-2 border-gray-300 p-3 text-base" aria-describedby="crops-help" id="crops" name="crops" placeholder="Rice, corn" required>
+    <fieldset class="grid gap-2 sm:col-span-2">
+      <legend class="font-semibold">Crops you grow</legend>
+      <p class="text-sm text-gray-600" id="crops-help">Choose at least one crop from the list.</p>
+      <div class="grid gap-2 sm:grid-cols-2">
+        <% cropTypes.forEach((crop) => { %>
+          <label class="flex min-h-12 items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 text-base hover:border-green-400">
+            <input class="h-5 w-5 accent-green-800" name="crop_type_ids" type="checkbox" value="<%= crop.id %>">
+            <span><%= crop.name %></span>
+          </label>
+        <% }) %>
+      </div>
+    </fieldset>
+
+    <div class="grid gap-4 rounded-2xl border border-green-200 bg-green-50 p-4 sm:col-span-2">
+      <div>
+        <h2 class="text-lg font-bold text-green-950">Identity verification</h2>
+        <p class="mt-1 text-sm text-gray-700">
+          Upload a clear photo or PDF of a valid government-issued ID. An officer will
+          review it before you can apply for programs. Your ID is used only for verification.
+        </p>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-1">
+          <label class="font-semibold" for="document_type">ID type</label>
+          <select class="min-h-12 w-full rounded-xl border-2 border-gray-300 bg-white p-3 text-base" id="document_type" name="document_type" required>
+            <option value="">Select an ID type</option>
+            <% documentTypes.forEach((type) => { %><option value="<%= type.value %>"><%= type.label %></option><% }) %>
+          </select>
+        </div>
+
+        <div class="grid gap-1">
+          <label class="font-semibold" for="id_number">ID number</label>
+          <input class="min-h-12 w-full rounded-xl border-2 border-gray-300 p-3 text-base" id="id_number" name="id_number" autocomplete="off" placeholder="Enter the number on the ID" required>
+        </div>
+
+        <div class="grid gap-1 sm:col-span-2">
+          <label class="font-semibold" for="id_document">ID photo or PDF</label>
+          <p class="text-sm text-gray-600" id="id_document-help">JPEG, PNG, or PDF. Up to 5 MB. Make sure the ID number and photo are readable.</p>
+          <input class="min-h-12 w-full rounded-xl border-2 border-gray-300 bg-white p-3 text-base" aria-describedby="id_document-help" id="id_document" name="id_document" type="file" accept="image/jpeg,image/png,application/pdf" required>
+        </div>
+
+        <label class="flex items-start gap-3 rounded-xl border border-green-200 bg-white p-3 text-sm sm:col-span-2">
+          <input class="mt-0.5 h-5 w-5 shrink-0 accent-green-800" name="consent" type="checkbox" value="yes" required>
+          <span>I confirm that this ID belongs to me and I consent to its use for identity verification.</span>
+        </label>
+      </div>
     </div>
 
     <div class="sm:col-span-2">
@@ -70,7 +115,7 @@
 
   <p class="mt-5 text-center">
     Already have an account?
-    <a class="font-semibold text-green-800 underline" href="/login">Sign in here</a>.
+    <a class="font-semibold text-green-800 underline" href="/farmer/auth/login">Sign in here</a>.
   </p>
   <p class="mt-2 text-center text-sm">
     <a class="font-semibold text-green-800 underline" href="/">&larr; Back to the home page</a>

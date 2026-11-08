@@ -24,7 +24,18 @@
         </div>
         <div data-barangay-values></div>
       </div>
-      <label class="grid gap-1" for="qualified_crops">Eligible crops <span class="text-sm text-gray-600">Leave blank for all crops; otherwise separate with commas.</span><input class="rounded border border-gray-300 p-2" id="qualified_crops" name="qualified_crops" placeholder="Rice, corn"></label>
+      <fieldset class="grid gap-2 sm:col-span-2">
+        <legend class="font-semibold">Eligible crop types</legend>
+        <p class="text-sm text-gray-600">Leave all unchecked to accept all crops.</p>
+        <div class="grid gap-2 sm:grid-cols-3">
+          <% cropTypes.forEach((crop) => { %>
+            <label class="flex items-center gap-2 rounded border border-gray-200 p-2">
+              <input class="h-4 w-4 accent-green-800" name="qualified_crop_ids" type="checkbox" value="<%= crop.id %>">
+              <span><%= crop.name %></span>
+            </label>
+          <% }) %>
+        </div>
+      </fieldset>
       <label class="grid gap-1" for="min_farm_hectares">Minimum farm size (ha)<input class="rounded border border-gray-300 p-2" id="min_farm_hectares" name="min_farm_hectares" type="number" min="0" step="0.01" value="0" placeholder="0.00" required></label>
       <label class="grid gap-1" for="max_farm_hectares">Maximum farm size (ha)<input class="rounded border border-gray-300 p-2" id="max_farm_hectares" name="max_farm_hectares" type="number" min="0" step="0.01" value="999999" placeholder="5.00" required></label>
       <button class="rounded-lg bg-green-800 px-5 py-3 font-semibold text-white sm:col-span-2 sm:justify-self-start" type="submit">Create program</button>
@@ -66,7 +77,19 @@
                 <% program.covered_barangays.forEach((barangay) => { %><input type="hidden" name="covered_barangays" value="<%= barangay %>"><% }) %>
               </div>
             </div>
-            <label class="grid gap-1" for="crops-<%= program.id %>">Qualified crops <span class="text-sm text-gray-600">Leave blank for all crops; otherwise separate with commas.</span><input class="rounded border border-gray-300 p-2" id="crops-<%= program.id %>" name="qualified_crops" value="<%= program.qualified_crops.join(', ') %>" placeholder="Rice, corn"></label>
+            <fieldset class="grid gap-2 sm:col-span-2">
+              <legend class="font-semibold">Qualified crop types</legend>
+              <p class="text-sm text-gray-600">Leave all unchecked to accept all crops.</p>
+              <div class="grid gap-2 sm:grid-cols-3">
+                <% cropTypes.forEach((crop) => { %>
+                  <% const checked = program.qualified_crops.some((value) => value.toLowerCase() === crop.name.toLowerCase()); %>
+                  <label class="flex items-center gap-2 rounded border border-gray-200 p-2">
+                    <input class="h-4 w-4 accent-green-800" name="qualified_crop_ids" type="checkbox" value="<%= crop.id %>" <%= checked ? 'checked' : '' %>>
+                    <span><%= crop.name %></span>
+                  </label>
+                <% }) %>
+              </div>
+            </fieldset>
             <label class="grid gap-1" for="min-<%= program.id %>">Minimum farm size (ha)<input class="rounded border border-gray-300 p-2" id="min-<%= program.id %>" name="min_farm_hectares" type="number" min="0" step="0.01" value="<%= program.min_farm_hectares %>" placeholder="0.00" required></label>
             <label class="grid gap-1" for="max-<%= program.id %>">Maximum farm size (ha)<input class="rounded border border-gray-300 p-2" id="max-<%= program.id %>" name="max_farm_hectares" type="number" min="0" step="0.01" value="<%= program.max_farm_hectares %>" placeholder="5.00" required></label>
             <button class="rounded-lg bg-green-800 px-4 py-2 font-semibold text-white sm:col-span-2 sm:justify-self-start" type="submit">Save program</button>

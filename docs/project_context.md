@@ -6,7 +6,7 @@
 *   **General Objective:** Design and develop a web-based management system to replace manual, paper-based distribution processes, reducing administrative friction and preventing duplicate allocations.
 *   **Specific Objectives:**
     1. Authenticate users securely via role-based dashboards (Farmers vs. Agriculture Officers).
-    2. Maintain a digital farmer registration directory tracking field parameters (barangay, farm size, crops).
+    2. Maintain a digital farmer registration directory tracking field parameters (barangay, farm size, crops) and verify farmer identity through a government-issued ID.
     3. Monitor and trace subsidy requests dynamically from submission to fulfillment center release.
     4. Compile real-time resource distribution summary matrices directly from cloud-hosted database layers.
 
@@ -35,6 +35,8 @@
 *   *Authenticate Credentials:* Validates inputs against cloud tables to route to secure dashboards.
 *   *Update Profile Data:* Modifies live contact numbers or farmland profile fields.
 *   *Retrieve User Session:* Retains state properties using active user cookies across routes.
+*   *Upload Identity Document:* Accepts a valid government-issued ID and hashes the ID number for duplicate detection.
+*   *Verify Farmer Identity:* Lets officers review the ID, OCR hints, and approve or reject the account.
 
 ### Module 2: Subsidy Catalog Module
 *   *Create Subsidy Entry:* Grants access to administrators to populate program descriptions and thresholds.
@@ -50,8 +52,10 @@
 
 ### Module 4: Distribution Summary Module
 *   *Compile Total Distributions:* Computes collective resource items released from the table files.
-*   *Filter Records by Barangay:* Segregates record values cleanly by regional community tags.
+*   *Filter Records by Barangay, Program, Item, Status, and Date:* Narrows the report to the selected scope.
 *   *Display Category Breakdowns:* Prints lightweight text tables summarizing tracking types.
+*   *View Farmer Distribution Log:* Lists the farmers served with their application status, reference code, and release details.
+*   *View Stock Position in Report:* Shows on-hand, released, awaiting-release, and pending quantities per item.
 *   *Export Summary View:* Generates formatted read-only representations for easy project defense tracking.
 
 ---

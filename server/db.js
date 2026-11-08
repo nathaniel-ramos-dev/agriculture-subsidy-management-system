@@ -31,6 +31,50 @@ export const pool = new Pool({
 
 let barangayList = [];
 let barangayNames = new Set();
+let cropTypeList = [];
+let cropTypeById = new Map();
+
+const CROP_ALIASES = new Map([
+  ['palay', 'Rice'],
+  ['rice', 'Rice'],
+  ['maize', 'Corn'],
+  ['corn', 'Corn'],
+  ['coco', 'Coconut'],
+  ['coconut', 'Coconut'],
+  ['sugar cane', 'Sugarcane'],
+  ['sugarcane', 'Sugarcane'],
+  ['banana', 'Banana'],
+  ['mango', 'Mango'],
+  ['cassava', 'Cassava'],
+  ['camote', 'Sweet Potato'],
+  ['sweet potato', 'Sweet Potato'],
+  ['peanut', 'Peanut'],
+  ['groundnut', 'Peanut'],
+  ['soybean', 'Soybean'],
+  ['soya', 'Soybean'],
+  ['coffee', 'Coffee'],
+  ['tobacco', 'Tobacco'],
+  ['vegetable', 'Vegetables'],
+  ['vegetables', 'Vegetables'],
+  ['veggies', 'Vegetables'],
+  ['legume', 'Legumes'],
+  ['legumes', 'Legumes'],
+  ['root crop', 'Root Crops'],
+  ['root crops', 'Root Crops'],
+  ['abaca', 'Abaca'],
+  ['rubber', 'Rubber'],
+  ['pineapple', 'Pineapple'],
+  ['watermelon', 'Watermelon'],
+]);
+
+function titleCase(value) {
+  return value
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 // Region II minus Batanes: only mainland Cagayan Valley is offered.
 const EXCLUDED_PROVINCES = ['Batanes'];
@@ -84,6 +128,68 @@ export function isKnownBarangay(value) {
   return barangayNames.has(String(value ?? '').trim());
 }
 
+async function cacheCropTypes() {
+  const result = await pool.query(
+    `SELECT id, name FROM crop_types
+     WHERE is_active
+     ORDER BY sort_order, name`,
+  );
+  cropTypeList = result.rows;
+  cropTypeById = new Map(cropTypeList.map((row) => [row.id, row]));
+}
+
+export function getCropTypes() {
+  return cropTypeList;
+}
+
+export function getCropTypeById(value) {
+  return cropTypeById.get(String(value ?? ''));
+}
+
+async function normalizeCropValues() {
+  const typeResult = await pool.query('SELECT name FROM crop_types');
+  const canonical = new Map(
+    typeResult.rows.map((row) => [row.name.toLowerCase(), row.name]),
+  );
+
+  const normalize = (value) => {
+    const trimmed = String(value ?? '').trim();
+    if (!trimmed) return '';
+    const key = trimmed.toLowerCase();
+    return canonical.get(key) ?? CROP_ALIASES.get(key) ?? titleCase(trimmed);
+  };
+
+  const profiles = await pool.query(
+    'SELECT account_id, crops FROM farmer_profiles',
+  );
+  for (const row of profiles.rows) {
+    const next = [...new Set(row.crops.map(normalize).filter(Boolean))].sort(
+      (a, b) => a.localeCompare(b),
+    );
+    if (JSON.stringify(next) !== JSON.stringify(row.crops)) {
+      await pool.query(
+        'UPDATE farmer_profiles SET crops = $2 WHERE account_id = $1',
+        [row.account_id, next],
+      );
+    }
+  }
+
+  const programs = await pool.query(
+    'SELECT id, qualified_crops FROM subsidy_programs',
+  );
+  for (const row of programs.rows) {
+    const next = [
+      ...new Set(row.qualified_crops.map(normalize).filter(Boolean)),
+    ].sort((a, b) => a.localeCompare(b));
+    if (JSON.stringify(next) !== JSON.stringify(row.qualified_crops)) {
+      await pool.query(
+        'UPDATE subsidy_programs SET qualified_crops = $2 WHERE id = $1',
+        [row.id, next],
+      );
+    }
+  }
+}
+
 export async function initializeDatabase() {
   const schema = await fs.readFile(
     path.join(rootDir, 'server', 'schema.sql'),
@@ -92,6 +198,8 @@ export async function initializeDatabase() {
   await pool.query(schema);
   await seedBarangays();
   await cacheBarangays();
+  await normalizeCropValues();
+  await cacheCropTypes();
 
   const email = process.env.INITIAL_OFFICER_EMAIL?.trim().toLowerCase();
   const password = process.env.INITIAL_OFFICER_PASSWORD;

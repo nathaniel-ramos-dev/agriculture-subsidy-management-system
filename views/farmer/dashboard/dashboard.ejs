@@ -65,6 +65,25 @@
     </div>
   </section>
 
+  <% if (verification && verification.status !== 'approved') { %>
+    <section class="mt-4 rounded-2xl border <%= verification.status === 'rejected' ? 'border-red-300 bg-red-50' : 'border-amber-300 bg-amber-50' %> p-5">
+      <h2 class="text-lg font-bold <%= verification.status === 'rejected' ? 'text-red-950' : 'text-amber-950' %>">
+        <%= verification.status === 'rejected' ? 'Your ID was rejected' : 'Your ID is awaiting verification' %>
+      </h2>
+      <% if (verification.status === 'rejected') { %>
+        <p class="mt-1 text-sm text-red-950">
+          <%= verification.rejection_reason || 'Please upload a clearer copy of your ID.' %>
+        </p>
+        <a class="mt-3 inline-flex min-h-12 items-center justify-center rounded-xl bg-red-800 px-5 font-semibold text-white hover:bg-red-900" href="/farmer/profile">Upload a new ID</a>
+      <% } else { %>
+        <p class="mt-1 text-sm text-amber-950">
+          An officer will review your uploaded ID. You can apply for programs once it is approved.
+        </p>
+        <a class="mt-3 inline-flex min-h-12 items-center justify-center rounded-xl bg-amber-800 px-5 font-semibold text-white hover:bg-amber-900" href="/farmer/profile">View verification status</a>
+      <% } %>
+    </section>
+  <% } %>
+
   <section class="mt-6 rounded-2xl border border-green-200 bg-green-100 p-5 sm:p-6">
     <h2 class="text-lg font-bold text-green-950">How it works</h2>
     <ol class="mt-3 grid gap-3 sm:grid-cols-3">
@@ -132,7 +151,13 @@
             </dl>
 
             <div class="mt-4 pt-1">
-              <% if (program.my_status) { %>
+              <% if (verification && verification.status !== 'approved') { %>
+                <p class="rounded-xl bg-amber-50 p-4 text-amber-950">
+                  <span class="font-semibold">ID verification required.</span>
+                  You can apply for this program once your ID is approved.
+                  <a class="font-semibold underline" href="/farmer/profile">Check status</a>.
+                </p>
+              <% } else if (program.my_status) { %>
                 <p class="rounded-xl bg-amber-50 p-4 text-amber-950">
                   <span class="font-semibold">You already applied.</span>
                   Check the status under <a class="font-semibold underline" href="#applications">My applications</a>.

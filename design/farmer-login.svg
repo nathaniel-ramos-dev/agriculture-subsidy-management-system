@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1220" viewBox="0 0 1440 1220" fill="none">
+  <title>Farmer Login — Desktop</title>
+
+  <g id="Background">
+    <rect width="1440" height="1220" fill="#f0fdf4"/>
+  </g>
+
+  <g id="Top bar">
+    <rect width="1440" height="32" fill="#052e16"/>
+    <text x="144" y="21" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1.2" fill="#dcfce7">REPUBLIC OF THE PHILIPPINES</text>
+    <text x="1296" y="21" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="12" fill="#dcfce7">Department of Agriculture · Region II (Cagayan Valley)</text>
+  </g>
+
+  <g id="Site header">
+    <rect y="32" width="1440" height="80" fill="#14532d"/>
+    <rect y="112" width="1440" height="4" fill="#eab308"/>
+
+    <g id="Logo" transform="translate(144 48) scale(0.375)">
+      <rect width="128" height="128" rx="28" fill="#14532d"/>
+      <rect x="3" y="3" width="122" height="122" rx="26" fill="none" stroke="#166534" stroke-width="2"/>
+      <circle cx="43" cy="44" r="12" fill="#fde68a"/>
+      <path d="M64 100V54" fill="none" stroke="#fef3c7" stroke-width="5" stroke-linecap="round"/>
+      <path d="M63 86C48 86 37 76 35 63c15 0 26 9 28 23Z" fill="#fef3c7"/>
+      <path d="M65 94c15 0 26-10 28-23-15 0-26 9-28 23Z" fill="#fef3c7"/>
+      <path d="M64 68c6-10 16-18 27-23" fill="none" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/>
+      <g fill="#fef3c7">
+        <ellipse cx="72" cy="58" rx="6" ry="3.1" transform="rotate(-18 72 58)"/>
+        <ellipse cx="79" cy="50" rx="6" ry="3.1" transform="rotate(-24 79 50)"/>
+        <ellipse cx="86" cy="44" rx="6" ry="3.1" transform="rotate(-30 86 44)"/>
+        <ellipse cx="93" cy="40" rx="6" ry="3.1" transform="rotate(-36 93 40)"/>
+        <ellipse cx="74" cy="64" rx="6" ry="3.1" transform="rotate(-8 74 64)"/>
+        <ellipse cx="81" cy="57" rx="6" ry="3.1" transform="rotate(-14 81 57)"/>
+        <ellipse cx="88" cy="51" rx="6" ry="3.1" transform="rotate(-20 88 51)"/>
+        <ellipse cx="95" cy="47" rx="6" ry="3.1" transform="rotate(-26 95 47)"/>
+      </g>
+      <path d="M24 102q40-12 80 0" fill="none" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <text x="204" y="70" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#ffffff">Agriculture Subsidy Management System</text>
+    <text x="204" y="92" font-family="Inter, Arial, sans-serif" font-size="14" fill="#bbf7d0">Serving the farmers of Cagayan Valley</text>
+  </g>
+
+  <g id="Navigation">
+    <rect y="116" width="1440" height="52" fill="#166534"/>
+    <text x="172" y="148" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#ffffff">Home</text>
+    <rect x="228" y="126" width="78" height="32" rx="8" fill="#15803d"/>
+    <text x="246" y="148" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#ffffff">Sign in</text>
+    <text x="322" y="148" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#ffffff">Create a farmer account</text>
+  </g>
+
+  <g id="Main">
+    <text x="496" y="230" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="1.2" fill="#15803d">FARMER PORTAL</text>
+    <text x="496" y="266" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="700" fill="#052e16">Farmer sign in</text>
+
+    <g id="Intro copy" font-family="Inter, Arial, sans-serif" font-size="16" fill="#374151">
+      <text x="496" y="302">Sign in with the email and password you registered</text>
+      <text x="496" y="328">with to apply for subsidy programs and follow your</text>
+      <text x="496" y="354">requests.</text>
+    </g>
+
+    <g id="Sign-in form card">
+      <rect x="498" y="384" width="448" height="288" rx="16" fill="#052e16" opacity="0.05"/>
+      <rect x="496" y="380" width="448" height="288" rx="16" fill="#ffffff" stroke="#bbf7d0"/>
+
+      <text x="520" y="416" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#111827">Email address</text>
+      <rect x="520" y="428" width="400" height="48" rx="12" fill="#ffffff" stroke="#d1d5db" stroke-width="2"/>
+      <text x="532" y="458" font-family="Inter, Arial, sans-serif" font-size="16" fill="#9ca3af">juan.delacruz@example.com</text>
+
+      <text x="520" y="508" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#111827">Password</text>
+      <rect x="520" y="520" width="400" height="48" rx="12" fill="#ffffff" stroke="#d1d5db" stroke-width="2"/>
+      <text x="532" y="550" font-family="Inter, Arial, sans-serif" font-size="16" fill="#9ca3af">Your password</text>
+
+      <rect x="520" y="588" width="400" height="56" rx="12" fill="#166534"/>
+      <text x="720" y="623" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#ffffff">Sign in</text>
+    </g>
+
+    <g id="New here card">
+      <rect x="496" y="692" width="448" height="138" rx="16" fill="#dcfce7" stroke="#bbf7d0"/>
+      <text x="516" y="724" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#052e16">New here?</text>
+      <text x="516" y="749" font-family="Inter, Arial, sans-serif" font-size="14" fill="#052e16">Create a farmer account. It takes about two minutes.</text>
+      <rect x="516" y="760" width="408" height="48" rx="12" fill="#ffffff"/>
+      <text x="720" y="790" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#14532d">Create a farmer account</text>
+    </g>
+
+    <text x="496" y="868" font-family="Inter, Arial, sans-serif" font-size="14" fill="#374151">Are you agriculture office staff? <tspan font-weight="600" fill="#166534" text-decoration="underline">Officer sign in</tspan></text>
+    <text x="496" y="890" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#166534" text-decoration="underline">← Back to the home page</text>
+  </g>
+
+  <g id="Footer">
+    <rect y="950" width="1440" height="270" fill="#052e16"/>
+    <rect y="950" width="1440" height="4" fill="#eab308"/>
+
+    <g id="Footer brand">
+      <g transform="translate(144 982) scale(0.21875)">
+        <rect width="128" height="128" rx="28" fill="#14532d"/>
+        <rect x="3" y="3" width="122" height="122" rx="26" fill="none" stroke="#166534" stroke-width="2"/>
+        <circle cx="43" cy="44" r="12" fill="#fde68a"/>
+        <path d="M64 100V54" fill="none" stroke="#fef3c7" stroke-width="5" stroke-linecap="round"/>
+        <path d="M63 86C48 86 37 76 35 63c15 0 26 9 28 23Z" fill="#fef3c7"/>
+        <path d="M65 94c15 0 26-10 28-23-15 0-26 9-28 23Z" fill="#fef3c7"/>
+        <path d="M64 68c6-10 16-18 27-23" fill="none" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/>
+        <g fill="#fef3c7">
+          <ellipse cx="72" cy="58" rx="6" ry="3.1" transform="rotate(-18 72 58)"/>
+          <ellipse cx="79" cy="50" rx="6" ry="3.1" transform="rotate(-24 79 50)"/>
+          <ellipse cx="86" cy="44" rx="6" ry="3.1" transform="rotate(-30 86 44)"/>
+          <ellipse cx="93" cy="40" rx="6" ry="3.1" transform="rotate(-36 93 40)"/>
+          <ellipse cx="74" cy="64" rx="6" ry="3.1" transform="rotate(-8 74 64)"/>
+          <ellipse cx="81" cy="57" rx="6" ry="3.1" transform="rotate(-14 81 57)"/>
+          <ellipse cx="88" cy="51" rx="6" ry="3.1" transform="rotate(-20 88 51)"/>
+          <ellipse cx="95" cy="47" rx="6" ry="3.1" transform="rotate(-26 95 47)"/>
+        </g>
+        <path d="M24 102q40-12 80 0" fill="none" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <text x="180" y="1002" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#ffffff">Agriculture Subsidy</text>
+      <text x="180" y="1022" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#ffffff">Management System</text>
+      <text x="144" y="1058" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">Republic of the Philippines</text>
+      <text x="144" y="1078" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">Department of Agriculture · Region II</text>
+    </g>
+
+    <g id="Footer help">
+      <text x="438" y="1002" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#ffffff">Need help?</text>
+      <text x="438" y="1028" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">Visit or call your Municipal</text>
+      <text x="438" y="1048" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">Agriculture Office. They can help</text>
+      <text x="438" y="1068" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">you register, apply for a</text>
+      <text x="438" y="1088" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">program, or claim a subsidy.</text>
+    </g>
+
+    <g id="Footer security">
+      <text x="732" y="1002" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#ffffff">Keep your account safe</text>
+      <text x="732" y="1028" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">Never share your password. The</text>
+      <text x="732" y="1048" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">office will ask for your</text>
+      <text x="732" y="1068" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">reference code, not your password.</text>
+    </g>
+
+    <g id="Footer officers">
+      <text x="1026" y="1002" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#ffffff">For agriculture officers</text>
+      <text x="1026" y="1028" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">Office staff sign in here to</text>
+      <text x="1026" y="1048" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">review applications, manage</text>
+      <text x="1026" y="1068" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">programs, and record stock</text>
+      <text x="1026" y="1088" font-family="Inter, Arial, sans-serif" font-size="14" fill="#dcfce7">releases.</text>
+      <text x="1026" y="1118" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#ffffff" text-decoration="underline">Officer sign in</text>
+      <text x="1026" y="1138" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#ffffff" text-decoration="underline">Register an officer account</text>
+    </g>
+
+    <rect y="1160" width="1440" height="1" fill="#166534"/>
+    <text x="720" y="1188" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#dcfce7">© 2026 Agriculture Subsidy Management System</text>
+  </g>
+</svg>

@@ -48,6 +48,7 @@
                 { path: '/officer/farmers', label: 'Farmers' },
                 { path: '/officer/programs', label: 'Programs' },
                 { path: '/officer/applications', label: 'Applications' },
+                { path: '/officer/verifications', label: 'Verifications' },
                 { path: '/officer/inventory', label: 'Inventory' },
                 { path: '/officer/users', label: 'Users' },
                 { path: '/officer/reports', label: 'Reports' },
@@ -88,7 +89,7 @@
                 <a class="block rounded-lg px-3 py-3 font-medium <%= currentPath === '/' ? 'bg-green-700' : 'hover:bg-green-700' %>" href="/">Home</a>
               </li>
               <li>
-                <a class="block rounded-lg px-3 py-3 font-medium <%= currentPath === '/login' ? 'bg-green-700' : 'hover:bg-green-700' %>" href="/login">Sign in</a>
+                <a class="block rounded-lg px-3 py-3 font-medium <%= ['/login', '/farmer/auth/login', '/officer/auth/login'].includes(currentPath) ? 'bg-green-700' : 'hover:bg-green-700' %>" href="/login">Sign in</a>
               </li>
               <li>
                 <a class="block rounded-lg px-3 py-3 font-medium <%= currentPath === '/farmer/auth/register' ? 'bg-green-700' : 'hover:bg-green-700' %>" href="/farmer/auth/register">Create a farmer account</a>

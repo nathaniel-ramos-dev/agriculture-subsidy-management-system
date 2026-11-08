@@ -57,6 +57,16 @@ Isabela`, 2.5 hectares, crops Rice and Corn.
 For tests that change an email or a password, create a **throwaway account** instead of using
 these two, so the practice logins keep working.
 
+The demo farmer is a legacy account and is treated as already verified. For registration and
+verification tests, prepare:
+
+- A sample government-issued ID image (JPEG or PNG) or PDF, **5 MB or smaller**, with a
+  readable ID number.
+- A unique ID number for each throwaway account. Reusing a number is expected to fail the
+  duplicate check.
+- A few seconds for OCR after registration; the officer can still review the image while OCR
+  is processing.
+
 ### 1.3 Two browser windows
 
 | Window | Signed in as | Used for |
@@ -155,16 +165,16 @@ Create these in the order listed. They are used throughout the guide.
 
 | ID | What to do | What should happen | Result |
 | --- | --- | --- | --- |
-| AUTH-01 ★ | Register a new farmer: name `T Farmer A`, a new email, password `TestPassw0rd`, contact `0917 111 2233`, barangay `Centro Poblacion, City of Ilagan, Isabela`, farm size `1.5`, crops `Rice, corn` | You land on the farmer dashboard with a green message "Your farmer account is ready." The top menu says **My dashboard**. | ☐ |
+| AUTH-01 ★ | Register a new farmer: name `T Farmer A`, a new email, password `TestPassw0rd`, contact `0917 111 2233`, barangay `Centro Poblacion, City of Ilagan, Isabela`, farm size `1.5`, check `Rice` and `Corn`, choose a valid ID type, enter its ID number, upload a clear ID image, and tick the consent box | You land on the farmer dashboard with "Your farmer account is ready. Your ID is awaiting verification." The top menu says **My dashboard**, and the dashboard shows the pending-verification notice. | ☐ |
 | AUTH-02 | Register again using `farmer.demo@asms.gov.ph` | Red message "An account with that email address already exists." You stay on the form. | ☐ |
 | AUTH-03 | Register with a 9-character password | The browser refuses to send the form and asks for at least 10 characters. | ☐ |
 | AUTH-04 | Register with email `abc` | The browser refuses to send the form and asks for a valid email address. | ☐ |
 | AUTH-05 | Register with contact number `091` | Red message asking for a valid name, email, password, contact number, farm size and at least one crop. | ☐ |
-| AUTH-06 | Register with the crops field left empty | The same red message as AUTH-05. | ☐ |
+| AUTH-06 | Register with no crop checkbox selected | The same red message as AUTH-05. | ☐ |
 | AUTH-07 | Register with farm size `-1` | The browser refuses to send the form (the smallest allowed value is 0). | ☐ |
 | AUTH-08 | Register using the officer's email address | Red message "An account with that email address already exists." An officer email cannot become a farmer account. | ☐ |
-| AUTH-09 ★ | Sign in as `farmer.demo@asms.gov.ph` | You land on the farmer dashboard, heading "Welcome, Maria Santos". | ☐ |
-| AUTH-10 ★ | Sign in as `officer.demo@asms.gov.ph` | You land on the officer dashboard, heading "Officer dashboard". | ☐ |
+| AUTH-09 ★ | Open `/farmer/auth/login` and sign in as `farmer.demo@asms.gov.ph` | You land on the farmer dashboard, heading "Welcome, Maria Santos". | ☐ |
+| AUTH-10 ★ | Open `/officer/auth/login` and sign in as `officer.demo@asms.gov.ph` | You land on the officer dashboard, heading "Officer dashboard". | ☐ |
 | AUTH-11 | Sign in with a correct email and a wrong password | Red message "Email or password is incorrect." | ☐ |
 | AUTH-12 | Sign in with an email that does not exist | The same message as AUTH-11. The system does not reveal which part was wrong. | ☐ |
 | AUTH-13 ★ | As the farmer, click **Sign out**, confirm in the pop-up, then press the browser Back button | You stay signed out. Opening `/farmer/dashboard` sends you to the sign-in page. | ☐ |
@@ -176,6 +186,19 @@ Create these in the order listed. They are used throughout the guide.
 | AUTH-19 | Open **Account** and set a new password of `short` | Red message "A new password must contain at least 10 characters and no more than 72 UTF-8 bytes." | ☐ |
 | AUTH-20 | Open **Account**, leave the new password empty, change nothing else, save | Green message, and your existing password still works next time you sign in. | ☐ |
 | AUTH-21 | Try to sign in with a wrong password 21 times in a row, within 15 minutes | After 20 tries the system stops accepting attempts from that computer and shows a "too many requests" message. **Run this last** — the block stays for 15 minutes or until the system is restarted. | ☐ |
+| AUTH-22 | Open `/login` while signed out | A role chooser appears with **Farmer** and **Agriculture officer** cards. The page has no email or password fields. Each card opens its own sign-in page. | ☐ |
+| AUTH-23 | On `/officer/auth/login`, enter the farmer demo email and password | You stay on the officer sign-in page with "That email belongs to a farmer account. Use the farmer sign-in page." You are not signed in. | ☐ |
+| AUTH-24 | On `/farmer/auth/login`, enter the officer demo email and password | You stay on the farmer sign-in page with "That email belongs to an agriculture officer account. Use the officer sign-in page." You are not signed in. | ☐ |
+| AUTH-25 | Signed out, open `/officer/dashboard` and then `/farmer/dashboard` | The officer URL sends you to `/officer/auth/login`; the farmer URL sends you to `/farmer/auth/login`. | ☐ |
+| AUTH-26 | Signed out, use the footer **Officer sign in** link and the **For agriculture officers** card on the home page | Both reach `/officer/auth/login` without typing or sharing a URL. | ☐ |
+| AUTH-27 | Register without uploading an ID file | Red message: "Upload a clear photo or PDF of a valid government-issued ID. The file is required." | ☐ |
+| AUTH-28 | Register with an ID number that another account already used | Red message: "This ID is already registered. If this is your ID, contact your Municipal Agriculture Office." | ☐ |
+| AUTH-29 | Register with a valid image ID | The account is created, the dashboard says the ID is awaiting verification, and no **Apply for this program** buttons appear. | ☐ |
+| AUTH-30 | Wait for OCR, then open **Verifications** as the officer | The new record appears with the ID image, OCR confidence, and whether the ID number and ID keywords were found. | ☐ |
+| AUTH-31 | Open the verification record and click **Approve ID** | Green message. The farmer's dashboard no longer shows the pending notice, and the apply buttons appear. | ☐ |
+| AUTH-32 | Reject another pending ID with a reason | The farmer sees the reason under **My profile** and can submit a new ID. | ☐ |
+| AUTH-33 | While pending, send a direct `POST /farmer/applications` with a valid program ID | Red message: "Your ID must be verified before you can apply for a program." No application is created. | ☐ |
+| AUTH-34 | Signed in as a farmer, open another farmer's `/officer/verifications/<id>/document` URL | You are redirected away; the file is available only to officers. | ☐ |
 
 ### 4.3 Farmer flows (FRM)
 
@@ -195,7 +218,7 @@ Requires: P1, P4 and P5 created, and signed in as the practice farmer.
 | FRM-10 | Get a second application (P2) rejected by the officer with a reason (test APP-10), then reload the farmer dashboard | The badge shows **Not approved** and the officer's reason is shown under "Note from the office". | ☐ |
 | FRM-11 ★ | Open **My profile** (from the menu or the bottom bar), change the contact number and farm size, then click **Save my profile** | A green message appears: "Profile updated." The new values are still there after a refresh. | ☐ |
 | FRM-12 | Edit the profile and submit a partly typed barangay | The browser refuses to send the form with "Choose a barangay from the suggestions." | ☐ |
-| FRM-13 | Edit the profile, clear the crops field, then save | Red message "Complete all profile fields and include at least one crop. Choose your barangay from the list." | ☐ |
+| FRM-13 | Edit the profile, uncheck all crops, then save | Red message "Complete all profile fields and choose at least one crop from the list." | ☐ |
 | FRM-14 | Ask the officer to archive P1 (test PRG-09), then reload the farmer dashboard | P1 disappears from the open programs. The existing application is still listed under **My applications**. | ☐ |
 | FRM-15 | Ask the officer to restore P1 (test PRG-10), then reload the farmer dashboard | P1 comes back, still showing "You already applied" for that farmer. | ☐ |
 | FRM-16 | After a rejection, try to apply to the same program again | Not possible. The dashboard keeps showing the rejected application and no apply button. This is intended: one application per farmer per program. | ☐ |
@@ -210,13 +233,13 @@ Requires: P1, P4 and P5 created, and signed in as the practice farmer.
 | OFC-01 ★ | Sign in as officer, open **Dashboard** | Three counters: pending applications, registered farmers, open programs. Each matches the real data when you check the queue and the directory. | ☐ |
 | OFC-02 | Scroll to **Recent applications** | The 10 most recent applications, newest first, showing farmer, program, status and a **View application** link that works. | ☐ |
 | OFC-03 | Look at **Low-stock alerts** | Items whose quantity is at or below their alert level are listed (D2 qualifies, with 0 on hand). Items above their alert level are not listed. | ☐ |
-| DIR-01 ★ | Open **Farmers** | Every registered farmer is listed with email, contact number, barangay, farm size and crops. | ☐ |
+| DIR-01 ★ | Open **Farmers** | Every registered farmer is listed with email, contact number, barangay, farm size, crops, and an ID verification badge. | ☐ |
 | DIR-02 | Search `maria` | Only Maria Santos is returned. | ☐ |
 | DIR-03 | Search by barangay (`ilagan`), by contact (`0917`) and by email (`@asms.gov.ph`) | Each search finds the matching farmers. | ☐ |
 | DIR-04 | Search `zzzzzz` | "No farmers match your search." | ☐ |
 | DIR-05 ★ | Click **Edit profile** on a farmer, change the name, contact, barangay, farm size and crops, then save | Green message "Farmer profile updated." The changes appear in the list straight away. | ☐ |
 | DIR-06 | **Technical check.** Edit a farmer and send a made-up barangay using the browser tools | Red message asking to choose a barangay from the list. | ☐ |
-| DIR-07 | Edit a farmer and clear the crops field, then save | Red message "Complete all farmer profile fields and choose a barangay from the list." | ☐ |
+| DIR-07 | Edit a farmer and uncheck all crops, then save | Red message "Complete all farmer profile fields and choose at least one crop from the list." | ☐ |
 
 ### 4.5 Stock and inventory (INV)
 
@@ -281,11 +304,11 @@ Requires: D1, P1, P2, P3, and at least one submitted application.
 
 | ID | What to do | What should happen | Result |
 | --- | --- | --- | --- |
-| REP-01 ★ | Open **Reports** | Only released applications are counted. Pending, approved and rejected ones do not appear. | ☐ |
-| REP-02 ★ | Choose a barangay under **Filter by barangay**, then click **Apply filter** | The totals narrow to that barangay and a notice appears with a **Clear filter** link. | ☐ |
-| REP-03 | Click **Clear filter** | The full report comes back. | ☐ |
+| REP-01 ★ | Open **Reports** | The page shows summary cards, a stock position table, an application status overview, a farmer distribution log, released totals by program and barangay, and released totals by crop type. Released totals count released applications only; the log shows every status. | ☐ |
+| REP-02 ★ | Choose a barangay under **Barangay**, then click **Apply filter** | Every section narrows to that barangay; the print header lists the selected barangay. | ☐ |
+| REP-03 | Click **Clear** | The full report comes back. | ☐ |
 | REP-04 | Compare a row's **Farmers served** and **Quantity released** with the applications you actually released | The numbers match exactly, and the quantity shows its unit. | ☐ |
-| REP-05 | Look at **Totals by crop type** | One row per crop grown by the served farmers, with quantity and farmer count. | ☐ |
+| REP-05 | Look at **Released totals by crop type** | One row per crop grown by the served farmers, with quantity and farmer count. “Corn” and “corn” are grouped as one crop. | ☐ |
 | REP-06 ★ | Click **Print / save as PDF** | The print preview hides the menu, the filter and the buttons, and shows a report heading with the barangay, the date and the time. | ☐ |
 | REP-07 | Release one more application, then reload the report | The totals go up without any extra step. | ☐ |
 | REP-08 ★ | Open **Inventory**, then click **Open the printable inventory report** | The report shows stock balances (item, unit, on hand, alert level, status) and the movement history with date, quantity, note and who recorded it. | ☐ |
@@ -293,6 +316,11 @@ Requires: D1, P1, P2, P3, and at least one submitted application.
 | REP-10 | Enter a **From date** and a **To date** around your test release, then apply | Only movements inside that date range are listed. Clearing the dates brings everything back. | ☐ |
 | REP-11 ★ | Click **Print / save as PDF** on the inventory report | The print preview hides the filters and buttons, and shows the report heading, the filter summary and the generation date and time. | ☐ |
 | REP-12 | Send a made-up date, for example `notadate`, in the address bar of the inventory report | The system returns to the report with a red message "Enter a valid date in both date fields." | ☐ |
+| REP-13 ★ | Open **Reports** and read the **Farmer distribution log** | Each released farmer appears by name with barangay, program, item, quantity, reference code, applied date, released date, and the officer who recorded the release. | ☐ |
+| REP-14 ★ | Apply a status filter of **Pending review**, then **Awaiting release**, then **Rejected** | The farmer log shows only that status. The summary cards and stock position stay visible, because they summarize the whole selected scope. | ☐ |
+| REP-15 | Filter by one program or one subsidy item | The log, stock position, status overview, and released totals all narrow to that program or item. | ☐ |
+| REP-16 | Enter a **From date** and **To date** around a test release | Released rows use the release date; pending, approved, and rejected rows use the application date. Clearing the dates brings everything back. | ☐ |
+| REP-17 | Compare **On hand** in the stock position with **Inventory** | The on-hand quantities match. Released, awaiting release, and pending columns use the same unit as the item. | ☐ |
 
 ### 4.9 Access and security (SEC)
 
@@ -301,7 +329,7 @@ Requires: D1, P1, P2, P3, and at least one submitted application.
 | SEC-01 ★ | Signed in as the farmer, type `/officer/dashboard` in the address bar | You are sent back to the farmer dashboard. No officer information is shown. | ☐ |
 | SEC-02 | Signed in as the farmer, try `/officer/reports` and `/officer/inventory` | You are sent back to the farmer dashboard each time. | ☐ |
 | SEC-03 ★ | Signed in as the officer, type `/farmer/dashboard` in the address bar | You are sent to the officer dashboard. | ☐ |
-| SEC-04 | Signed out, try `/officer/applications` and `/farmer/dashboard` | Both send you to the sign-in page. | ☐ |
+| SEC-04 | Signed out, try `/officer/applications` and `/farmer/dashboard` | The officer page sends you to `/officer/auth/login`; the farmer page sends you to `/farmer/auth/login`. | ☐ |
 | SEC-05 | **Technical check.** Every form carries a hidden security code so another website cannot submit it for you. Press F12, delete the hidden field named `_csrf`, then submit the form | The page says "This form expired. Return to the page and try again." Nothing is saved. | ☐ |
 | SEC-06 | Sign out, then press the browser Back button to reach a page you had open | The page is not usable, and refreshing sends you to sign-in. | ☐ |
 | SEC-07 | Register a farmer whose name is `<script>alert('x')</script>`, then find them in the officer directory | The name is shown as plain text. No pop-up appears. | ☐ |
@@ -316,8 +344,8 @@ Run these last. They exercise everything together.
 
 | ID | What to do | What should happen | Result |
 | --- | --- | --- | --- |
-| E2E-01 ★ | **Full happy path:** officer adds D1 → creates P1 → a new farmer registers → applies → officer approves and receives a code → officer releases using that code → officer opens **Reports** | Every step shows its success message. Stock drops by the program quantity. Reports show exactly one released farmer for that program and barangay. The farmer's dashboard shows `released` with the reference code. | ☐ |
-| E2E-02 ★ | **Rejection path:** farmer applies → officer rejects with a reason → farmer checks the dashboard → officer opens **Reports** | The farmer sees `rejected` with the reason. Stock is unchanged. The rejected application is absent from reports and does not use up a slot. | ☐ |
+| E2E-01 ★ | **Full happy path:** officer adds D1 → creates P1 → a new farmer registers with an ID → officer approves the ID under **Verifications** → farmer applies → officer approves and receives a code → officer releases using that code → officer opens **Reports** | Every step shows its success message. The farmer cannot apply until the ID is approved. Stock drops by the program quantity. Reports show exactly one released farmer by name for that program and barangay, the released quantity, and the remaining on-hand balance. The farmer's dashboard shows `released` with the reference code. | ☐ |
+| E2E-02 ★ | **Rejection path:** farmer applies → officer rejects with a reason → farmer checks the dashboard → officer opens **Reports** | The farmer sees `rejected` with the reason. Stock is unchanged. The rejected application appears in the farmer log and status overview but not in the released totals, and it does not use up a slot. | ☐ |
 | E2E-03 | **Slot limit:** create a program with 1 slot → farmer A applies → farmer B applies | Farmer A succeeds. Farmer B sees "All application slots are filled." and cannot apply. | ☐ |
 | E2E-04 | **Same farmer, same item:** two different programs use item D1 → the same farmer applies to both → the officer approves and releases both | Both releases succeed. The second review page shows the previous-release warning. Two separate release movements appear in inventory. | ☐ |
 | E2E-05 | **Checking the paper trail:** after E2E-01, open Inventory and Reports | Inventory shows the receipt and the release, with the officer's email and the time. The report totals equal the released quantities. Both pages agree. | ☐ |
@@ -327,7 +355,7 @@ Run these last. They exercise everything together.
 | ID | What to do | What should happen | Result |
 | --- | --- | --- | --- |
 | UI-01 | Save a change on **My profile** | A green "Profile updated." message slides in at the top right and disappears on its own after a few seconds. | ☐ |
-| UI-02 | Submit an invalid value, for example clear the crops field and save | A red pop-up titled "Please check this" explains the problem. Pressing **OK** closes it and your entries are still in the form. | ☐ |
+| UI-02 | Submit an invalid value, for example uncheck all crops and save | A red pop-up titled "Please check this" explains the problem. Pressing **OK** closes it and your entries are still in the form. | ☐ |
 | UI-03 | Click **Archive program**, then press **Cancel** in the pop-up | Nothing changes. The program is still active and still visible to farmers. | ☐ |
 | UI-04 | Sign in using only the keyboard: press Tab to reach the fields and buttons, type, and press Enter to submit | You can reach every field and button. A yellow outline shows where you are, and Enter submits the form. | ☐ |
 | UI-05 | Open any confirmation pop-up, then press the Escape key | The pop-up closes and nothing is saved, the same as pressing Cancel. | ☐ |
@@ -357,7 +385,8 @@ them as defects.
 
 | Limitation | What you will see |
 | --- | --- |
-| Officers cannot register themselves | Officer accounts are created by the setup command, or promoted from an existing farmer on the **Users** page. There is no public officer registration. |
+| OCR is only a hint | OCR reads text from image IDs and flags whether the entered number appears. It never approves or rejects an account; the officer decides. PDF uploads skip OCR. |
+| One ID number, one account | The same ID number cannot be registered twice. A rejected farmer can re-upload a new ID on the same account. |
 | No account deletion | An account cannot be deleted. It can only be given a different role, and its records stay. |
 | No text or email notifications | Status changes are only visible by opening the dashboard. |
 | No offline use | Without internet there is no data, because the database is in the cloud. |
@@ -368,7 +397,7 @@ them as defects.
 | Programs accept past deadlines | The create form does not refuse a past date. The program simply never appears to farmers. |
 | Batanes is not in the barangay list | Only Cagayan, Isabela, Nueva Vizcaya and Quirino are offered — 2,282 barangays. |
 | Nothing can be deleted | Inventory items and programs are archived or adjusted, never removed. |
-| Reports count released items only | Pending and approved requests are left out on purpose. |
+| Distribution totals count released items only | Pending, approved, and rejected requests are shown in the farmer log and status overview, but they are left out of the released totals on purpose. |
 
 ---
 

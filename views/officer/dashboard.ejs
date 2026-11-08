@@ -5,7 +5,7 @@
   <p class="mt-2 text-gray-700">Review applications, manage farm support programs, and keep distribution records current.</p>
 </section>
 
-<section class="grid gap-4 sm:grid-cols-3">
+<section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
   <a class="rounded-xl border border-green-100 bg-white p-5 hover:border-green-500" href="/officer/applications">
     <p class="text-sm text-gray-600">Pending applications</p><p class="mt-1 text-3xl font-bold text-green-900"><%= counts.pending %></p>
   </a>
@@ -14,6 +14,9 @@
   </a>
   <a class="rounded-xl border border-green-100 bg-white p-5 hover:border-green-500" href="/officer/programs">
     <p class="text-sm text-gray-600">Open programs</p><p class="mt-1 text-3xl font-bold text-green-900"><%= counts.programs %></p>
+  </a>
+  <a class="rounded-xl border border-green-100 bg-white p-5 hover:border-green-500" href="/officer/verifications">
+    <p class="text-sm text-gray-600">IDs awaiting review</p><p class="mt-1 text-3xl font-bold text-green-900"><%= counts.verifications %></p>
   </a>
 </section>
 

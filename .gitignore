@@ -9,6 +9,10 @@
 node_modules
 dist/
 
+# OCR cache
+.cache/
+eng.traineddata
+
 # Profile
 .rspack-profile-*/
 

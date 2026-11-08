@@ -13,12 +13,16 @@ Set the environment values in `.env` (see [.env.example](./.env.example)):
 ```env
 DATABASE_URL=postgresql://...
 SESSION_SECRET=a-long-random-secret-at-least-32-characters
+# Optional; falls back to SESSION_SECRET when unset.
+# IDENTITY_HASH_SECRET=another-long-random-secret
 INITIAL_OFFICER_EMAIL=officer@example.gov
 INITIAL_OFFICER_PASSWORD=a-strong-initial-password
 PORT=3000
 ```
 
-The database schema is applied when the server starts. The configured initial officer account is created once; its password is not reset on later starts. Farmers create their own accounts through the registration page. Officers sign in through the same `/login` page; their accounts are either provisioned by `INITIAL_OFFICER_EMAIL`, promoted from an existing officer on the Users page, or created through `/officer/auth/register`, which is deliberately not linked from public navigation.
+The database schema is applied when the server starts. The configured initial officer account is created once; its password is not reset on later starts. Farmers create their own accounts at `/farmer/auth/register`. Both roles choose a portal at `/login`: farmers sign in at `/farmer/auth/login` and officers sign in at `/officer/auth/login`. Officer accounts are either provisioned by `INITIAL_OFFICER_EMAIL`, created at `/officer/auth/register`, or promoted from an existing officer on the Users page.
+
+New farmer registrations choose crops from a predefined `crop_types` catalog and upload a valid government-issued ID. The account is created as **pending verification**: the farmer can sign in and update their profile, but cannot apply for programs until an officer approves the ID. The server hashes the ID number so the same ID cannot be registered twice. OCR extracts text from image uploads and flags whether the entered ID number appears; the officer makes the final decision under **Verifications**. PDF uploads skip OCR and are reviewed manually.
 
 The `barangays` table is seeded at startup from `server/data/barangays.json` with the 2,282 barangays of mainland Cagayan Valley (Cagayan, Isabela, Nueva Vizcaya, Quirino); Batanes is excluded. Barangay fields are type-ahead inputs backed by `/api/barangays`, and the server only accepts values from that table.
 
@@ -48,9 +52,9 @@ Express renders the EJS templates in the root `views/` directory. Vite provides 
 pnpm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Farmers register at `/farmer/auth/register` and use `/farmer/dashboard`; farmers and officers both sign in at `/login` and land on their own dashboard.
+Open [http://localhost:3000](http://localhost:3000). Farmers register at `/farmer/auth/register` and sign in at `/farmer/auth/login`; officers sign in at `/officer/auth/login`. Each role lands on its own dashboard, and `/login` offers a portal chooser.
 
-The officer dashboard links to the farmer directory, program catalog, inventory, application queue, user accounts, and reports. Inventory also has a printable report of stock balances and movements. Approved applications receive a reference code. An officer confirms the farmer’s identity and code before release; the stock deduction and release record are committed together. The **Users** page lets an officer change an account’s role between farmer and officer, with guards against removing the last officer and against accounts that have no farmer profile.
+The officer dashboard links to the farmer directory, program catalog, inventory, application queue, user accounts, and reports. The **Reports** page combines released distribution totals with a farmer-level log and a stock position table, and can be filtered by barangay, program, item, status, and date. Inventory also has a printable report of stock balances and movements. Approved applications receive a reference code. An officer confirms the farmer’s identity and code before release; the stock deduction and release record are committed together. The **Users** page lets an officer change an account’s role between farmer and officer, with guards against removing the last officer and against accounts that have no farmer profile.
 
 ## Production
 
@@ -87,4 +91,4 @@ The free plan spins the service down after inactivity, so the first request afte
 GitHub Pages cannot host this application: it serves static files only, so Express, the EJS views, sessions, and the Neon connection would not run.
 
 
-Reports are filterable by barangay and can be printed or saved as PDF from the browser. The system does not include SMS/email notifications, offline access, cash payments, GPS mapping, or external RSBSA integration, as specified by the manuscript.
+Reports are filterable by barangay, program, item, status, and date, and can be printed or saved as PDF from the browser. Released totals stay separated by item and unit; the farmer log shows every application status, including pending, approved-awaiting-release, and rejected cases. The system does not include SMS/email notifications, offline access, cash payments, GPS mapping, or external RSBSA integration, as specified by the manuscript.

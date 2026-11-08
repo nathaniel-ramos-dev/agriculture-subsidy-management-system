@@ -92,12 +92,14 @@ async function main() {
     client.release();
   }
 
-  console.log('Demo accounts are ready. Sign in at /farmer/auth/login\n');
   console.log(
-    `  Officer  ${DEMO_ACCOUNTS.officer.email}  ${DEMO_ACCOUNTS.officer.password}`,
+    'Demo accounts are ready. Sign in at /farmer/auth/login or /officer/auth/login\n',
   );
   console.log(
-    `  Farmer   ${DEMO_ACCOUNTS.farmer.email}   ${DEMO_ACCOUNTS.farmer.password}`,
+    `  Officer  ${DEMO_ACCOUNTS.officer.email}  ${DEMO_ACCOUNTS.officer.password}  /officer/auth/login`,
+  );
+  console.log(
+    `  Farmer   ${DEMO_ACCOUNTS.farmer.email}   ${DEMO_ACCOUNTS.farmer.password}  /farmer/auth/login`,
   );
   console.log(
     `\n  Farmer profile: ${DEMO_FARMER_PROFILE.full_name}, ${DEMO_FARMER_PROFILE.barangay}, ` +

@@ -1,0 +1,79 @@
+<%- include('../partials/header.ejs') %>
+<%
+  const typeLabels = Object.fromEntries(documentTypes.map((type) => [type.value, type.label]));
+  const statusStyles = {
+    pending: { label: 'Pending review', badge: 'bg-amber-100 text-amber-950' },
+    approved: { label: 'Approved', badge: 'bg-green-100 text-green-950' },
+    rejected: { label: 'Rejected', badge: 'bg-red-100 text-red-950' },
+  };
+  const ocrLabels = {
+    pending: 'Processing',
+    done: 'OCR complete',
+    failed: 'OCR failed',
+    skipped: 'Manual review',
+  };
+%>
+<section class="py-5">
+  <h1 class="text-3xl font-bold text-green-950">ID verifications</h1>
+  <p class="mt-2 text-gray-700">
+    Review the government-issued ID uploaded by each new farmer. The OCR result is a
+    guide only; the final decision remains with the officer.
+  </p>
+</section>
+
+<nav class="flex flex-wrap gap-2" aria-label="Verification status">
+  <% [
+    ['pending', 'Pending'],
+    ['approved', 'Approved'],
+    ['rejected', 'Rejected'],
+  ].forEach(([value, label]) => { %>
+    <a class="rounded-lg px-4 py-2 text-sm font-semibold <%= selectedStatus === value ? 'bg-green-800 text-white' : 'border border-green-200 bg-white text-green-900 hover:bg-green-50' %>" href="/officer/verifications?status=<%= value %>"><%= label %></a>
+  <% }) %>
+</nav>
+
+<section class="mt-5">
+  <% if (verifications.length) { %>
+    <div class="overflow-x-auto rounded-xl border border-green-100 bg-white">
+      <table class="w-full min-w-[880px] text-left text-sm">
+        <thead class="bg-green-50">
+          <tr>
+            <th class="p-3">Farmer</th>
+            <th class="p-3">Barangay</th>
+            <th class="p-3">ID type</th>
+            <th class="p-3">ID number</th>
+            <th class="p-3">OCR</th>
+            <th class="p-3">Submitted</th>
+            <th class="p-3">Status</th>
+            <th class="p-3">Open</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-green-100">
+          <% verifications.forEach((row) => { %>
+            <tr>
+              <td class="p-3">
+                <span class="font-medium"><%= row.full_name %></span>
+                <span class="block text-xs text-gray-500"><%= row.email %></span>
+              </td>
+              <td class="p-3"><%= row.barangay %></td>
+              <td class="p-3"><%= typeLabels[row.document_type] ?? row.document_type %></td>
+              <td class="p-3 font-mono text-xs">&bull;&bull;&bull;&bull; <%= row.id_number_last4 %></td>
+              <td class="p-3 text-xs">
+                <%= ocrLabels[row.ocr_status] ?? row.ocr_status %>
+                <% if (row.ocr_status === 'done' && row.ocr_id_match === false) { %>
+                  <span class="mt-1 block rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-950">ID number not found</span>
+                <% } %>
+              </td>
+              <td class="p-3 whitespace-nowrap"><%= new Date(row.created_at).toLocaleDateString('en-PH') %></td>
+              <td class="p-3"><span class="rounded-full px-2 py-1 text-xs font-semibold <%= statusStyles[row.status].badge %>"><%= statusStyles[row.status].label %></span></td>
+              <td class="p-3"><a class="font-medium text-green-800 underline" href="/officer/verifications/<%= row.account_id %>">Review</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-2 text-sm text-gray-700"><%= verifications.length %> record<%= verifications.length === 1 ? '' : 's' %> shown.</p>
+  <% } else { %>
+    <p class="rounded-xl bg-white p-5 text-gray-700">No ID verifications match this status.</p>
+  <% } %>
+</section>
+<%- include('../partials/footer.ejs') %>

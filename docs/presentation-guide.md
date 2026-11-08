@@ -171,9 +171,11 @@ fairer and leaves a clean record for audits.
 ### Report
 
 The **reports** page adds up released applications only, because pending or rejected
-requests were never handed out. You can filter by barangay, and the **Print / save as
-PDF** button produces a clean printable copy with the header, filter, and generation
-date — useful for your defence documentation.
+requests were never handed out. It also shows a farmer-level log — names, barangay,
+program, item, quantity, status, reference code, and dates — plus the current stock
+position and a status overview. You can filter by barangay, program, item, status, and
+date, and the **Print / save as PDF** button produces a clean printable copy with the
+header, filters, and generation date — useful for your defence documentation.
 
 ### What the system deliberately does not do
 
@@ -185,6 +187,7 @@ Say this early and confidently. Limitations are normal in a capstone project.
 - No SMS or email notifications.
 - No offline mode; it needs an internet connection.
 - The eligibility checklist is a guide, not an automatic approval engine.
+- OCR on uploaded IDs is a hint, not an automatic identity check; an officer still reviews the document.
 
 ---
 
@@ -261,19 +264,28 @@ programs, applying, tracking the status, and keeping the farm profile current.
 
 #### 2. Farmer registration (2 minutes)
 
-**Do:** switch to the farmer window → **Farmer registration** → fill the form and submit.
+**Do:** switch to the farmer window → **Farmer registration** → fill the form, choose
+the crops, upload a sample valid ID, and submit.
 
 **Shortcut:** if time is tight, skip registration and sign in as
 `farmer.demo@asms.gov.ph` instead. Everything after this point works the same, and the
 prepared farmer already has a complete profile.
 
-**Deliberately point out two things:**
+**Deliberately point out three things:**
 
 - The **Barangay** field is a type-ahead search over the official barangay list. Type a
   few letters, for example `ilagan`, and only the matching barangays appear — no
   scrolling through a long list. "We do not let people enter any barangay they like,
   because misspellings break reports and eligibility matching."
+- Crops are **checkboxes from a predefined catalog**, not free text, so reports and
+  eligibility matching use the same crop names.
+- The **ID upload** is required. The account is created as pending verification, and the
+  farmer cannot apply until an officer approves the ID. Point out that the ID number is
+  hashed so the same ID cannot create a second account.
 - The password needs at least 10 characters.
+
+After submitting, open **Verifications** as the officer, show the uploaded ID and the OCR
+hint, and approve it so the rest of the demo can continue.
 
 **Say:** "The farm profile is the core record. Farm size and crops are what the program
 requirements are checked against later."
@@ -362,12 +374,14 @@ the officer's email and the time.
 
 #### 8. Reports (1 minute)
 
-**Do:** **Reports** → filter by the barangay you used → point at the totals by program
-and barangay, and the totals by crop → click **Print / save as PDF**.
+**Do:** **Reports** → filter by the barangay you used → point at the farmer log entry
+for the farmer you just served, the stock position, the totals by program and barangay,
+and the totals by crop → click **Print / save as PDF**.
 
 **Say:** "This is the report that used to take a whole afternoon to compute by hand. It
-only counts released goods, because those are the only ones that actually left the
-warehouse."
+names the farmers who received items, shows the quantity released and what is left in
+stock, and keeps pending, approved, and rejected cases visible for follow-up. Released
+totals only count goods that actually left the warehouse."
 
 #### 9. Closing (1 minute)
 
@@ -385,18 +399,22 @@ not to build everything at once."
 | --- | --- | --- | --- |
 | Home | `/` | Everyone | Introduction and entry points. |
 | Register | `/farmer/auth/register` | Everyone | Create a farmer account with a farm profile. |
-| Sign in | `/farmer/auth/login` | Everyone | One login for both roles; the role decides where you land. |
+| Sign in | `/login` | Everyone | Choose the farmer or officer portal. |
+| Farmer sign in | `/farmer/auth/login` | Everyone | Sign in to a farmer account. |
+| Officer sign in | `/officer/auth/login` | Everyone | Sign in to an agriculture officer account. |
+| Officer register | `/officer/auth/register` | Everyone | Create an officer account. |
 | Farmer dashboard | `/farmer/dashboard` | Farmer | Open programs, apply, and track applications. |
 | Farmer profile | `/farmer/profile` | Farmer | View and update name, contact, barangay, farm size, and crops. |
 | Account security | `/account/security` | Signed-in users | Change email or password. |
 | Officer dashboard | `/officer/dashboard` | Officer | Counts, recent applications, low-stock alerts. |
-| Farmer directory | `/officer/farmers` | Officer | Search and correct farmer records. |
+| Farmer directory | `/officer/farmers` | Officer | Search and correct farmer records, including verification status. |
+| Verifications | `/officer/verifications` | Officer | Review uploaded IDs, OCR hints, and approve or reject farmer accounts. |
 | Programs | `/officer/programs` | Officer | Create, edit, archive, and restore programs. |
 | Applications | `/officer/applications` | Officer | Queue and per-application review. |
 | Inventory | `/officer/inventory` | Officer | Items, balances, receipts, adjustments, movement history. |
 | Inventory report | `/officer/inventory/report` | Officer | Printable stock balances and movement history. |
 | User accounts | `/officer/users` | Officer | Change a person's role between farmer and officer. |
-| Reports | `/officer/reports` | Officer | Distribution totals by barangay and by crop, printable. |
+| Reports | `/officer/reports` | Officer | Farmer-level distribution log, stock position, status overview, and released totals by barangay and crop; printable. |
 
 ---
 
@@ -434,7 +452,7 @@ on a laptop or tablet.
 
 **"What would you add next?"**
 SMS or email notifications, a farmer-facing printable voucher, program-level budget
-tracking, and document uploads for supporting requirements.
+tracking, and stronger automated identity checks beyond the current OCR hint.
 
 ---
 

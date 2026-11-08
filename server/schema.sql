@@ -8,6 +8,41 @@ CREATE TABLE IF NOT EXISTS accounts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS crop_types (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS crop_types_name_lower_idx
+  ON crop_types (LOWER(name));
+
+INSERT INTO crop_types (name, slug, sort_order) VALUES
+  ('Rice', 'rice', 10),
+  ('Corn', 'corn', 20),
+  ('Coconut', 'coconut', 30),
+  ('Sugarcane', 'sugarcane', 40),
+  ('Banana', 'banana', 50),
+  ('Mango', 'mango', 60),
+  ('Cassava', 'cassava', 70),
+  ('Sweet Potato', 'sweet-potato', 80),
+  ('Peanut', 'peanut', 90),
+  ('Soybean', 'soybean', 100),
+  ('Coffee', 'coffee', 110),
+  ('Tobacco', 'tobacco', 120),
+  ('Vegetables', 'vegetables', 130),
+  ('Legumes', 'legumes', 140),
+  ('Root Crops', 'root-crops', 150),
+  ('Abaca', 'abaca', 160),
+  ('Rubber', 'rubber', 170),
+  ('Pineapple', 'pineapple', 180),
+  ('Watermelon', 'watermelon', 190),
+  ('Other', 'other', 200)
+ON CONFLICT DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS barangays (
   psgc_code TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -30,6 +65,38 @@ CREATE TABLE IF NOT EXISTS farmer_profiles (
 );
 
 CREATE INDEX IF NOT EXISTS farmer_profiles_barangay_idx ON farmer_profiles (barangay);
+
+CREATE TABLE IF NOT EXISTS farmer_verifications (
+  account_id UUID PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  document_type TEXT NOT NULL,
+  id_number_hash TEXT NOT NULL,
+  id_number_last4 TEXT NOT NULL,
+  original_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL
+    CHECK (mime_type IN ('image/jpeg', 'image/png', 'application/pdf')),
+  size_bytes INTEGER NOT NULL
+    CHECK (size_bytes > 0 AND size_bytes <= 5242880),
+  file_data BYTEA NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected')),
+  ocr_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (ocr_status IN ('pending', 'done', 'failed', 'skipped')),
+  ocr_text TEXT NOT NULL DEFAULT '',
+  ocr_confidence NUMERIC(5, 2),
+  ocr_id_match BOOLEAN,
+  ocr_keyword_match BOOLEAN,
+  reviewed_by UUID REFERENCES accounts(id),
+  reviewed_at TIMESTAMPTZ,
+  rejection_reason TEXT NOT NULL DEFAULT '',
+  consent_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS farmer_verifications_id_hash_idx
+  ON farmer_verifications (id_number_hash);
+CREATE INDEX IF NOT EXISTS farmer_verifications_status_idx
+  ON farmer_verifications (status, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS stock_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -76,6 +143,7 @@ CREATE TABLE IF NOT EXISTS subsidy_applications (
   officer_remarks TEXT NOT NULL DEFAULT '',
   applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   reviewed_at TIMESTAMPTZ,
+  reviewed_by UUID REFERENCES accounts(id),
   released_at TIMESTAMPTZ,
   UNIQUE (farmer_id, program_id)
 );
@@ -92,6 +160,15 @@ ALTER TABLE subsidy_applications
   ADD COLUMN IF NOT EXISTS min_farm_hectares_snapshot NUMERIC(8, 2);
 ALTER TABLE subsidy_applications
   ADD COLUMN IF NOT EXISTS max_farm_hectares_snapshot NUMERIC(8, 2);
+ALTER TABLE subsidy_applications
+  ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES accounts(id);
+
+CREATE INDEX IF NOT EXISTS subsidy_applications_status_released_idx
+  ON subsidy_applications (status, released_at DESC);
+CREATE INDEX IF NOT EXISTS subsidy_applications_program_status_idx
+  ON subsidy_applications (program_id, status);
+CREATE INDEX IF NOT EXISTS subsidy_applications_item_status_idx
+  ON subsidy_applications (stock_item_id, status);
 
 UPDATE subsidy_applications a
 SET stock_item_id = p.stock_item_id,
